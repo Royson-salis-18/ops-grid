@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OPS GRID // STANDBY</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #000000; color: #f4f4f4;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    user-select: none;
+  }
+  body.idle { cursor: none; }
+  .wrap {
+    position: absolute;
+    transition: left 4s ease-in-out, top 4s ease-in-out;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    white-space: nowrap;
+  }
+  .dot {
+    width: 10px; height: 10px; margin: 0 auto 18px;
+    background: #d94e00; transform: rotate(45deg);
+    box-shadow: 0 0 14px rgba(217, 78, 0, .75);
+  }
+  .time-row {
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 10px;
+  }
+  .time {
+    font-size: clamp(110px, 19vw, 250px);
+    font-weight: 900; letter-spacing: .02em; line-height: .95;
+    color: #ffffff; font-variant-numeric: tabular-nums;
+  }
+  .sec {
+    font-size: clamp(38px, 6vw, 84px);
+    font-weight: 800; line-height: 1;
+    color: #d94e00; font-variant-numeric: tabular-nums;
+  }
+  .date {
+    margin-top: 16px; font-size: clamp(15px, 2vw, 22px); letter-spacing: .26em;
+    text-transform: uppercase; color: #d94e00; font-weight: 800;
+  }
+  .sub {
+    margin-top: 10px; font-size: 11px; letter-spacing: .22em;
+    color: #666666; text-transform: uppercase;
+  }
+
+  /* Minimal auto-hiding volume control bar */
+  .volbar {
+    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 8px 14px;
+    background: rgba(12, 12, 12, .94);
+    border: 1px solid rgba(217, 78, 0, .45);
+    transition: opacity .3s ease;
+    z-index: 10;
+  }
+  body.idle .volbar { opacity: 0; pointer-events: none; }
+  .volbar label {
+    font-size: 10px; font-weight: 800; letter-spacing: .12em;
+    color: #b9b2ac; text-transform: uppercase;
+  }
+  .volbar input[type=range] {
+    width: 110px; accent-color: #d94e00; cursor: pointer;
+  }
+  .volbar output {
+    min-width: 34px; font-size: 11px; font-weight: 800; color: #ffffff;
+    font-variant-numeric: tabular-nums;
+  }
+  .vbtn {
+    padding: 4px 9px; background: #161616; border: 1px solid rgba(217, 78, 0, .45);
+    color: #ffffff; font: 800 10px ui-monospace, monospace; letter-spacing: .1em;
+    text-transform: uppercase; cursor: pointer; text-decoration: none;
+  }
+  .vbtn:hover, .vbtn.on { background: #d94e00; color: #000000; border-color: #d94e00; }
+  .sep { width: 1px; height: 18px; background: rgba(255, 255, 255, .16); }
+</style>
+</head>
+<body>
+  <div class="wrap" id="box" style="left:50%;top:50%">
+    <div class="dot"></div>
+    <div class="time-row">
+      <div class="time" id="t">--:--</div>
+      <div class="sec" id="s">--</div>
+    </div>
+    <div class="date" id="d">STANDBY</div>
+    <div class="sub">OPS GRID // ZENBOOK KIOSK</div>
+  </div>
+
+  <div class="volbar" id="volbar">
+    <label for="tick-vol">TICK</label>
+    <input id="tick-vol" type="range" min="0" max="100" value="90">
+    <output id="tick-out">90%</output>
+    <button class="vbtn" id="btn-mute" type="button">TICK ON</button>
+    <div class="sep" id="sys-sep"></div>
+    <label for="sys-vol" id="sys-lbl">SYS</label>
+    <input id="sys-vol" type="range" min="0" max="125" value="90">
+    <output id="sys-out">--%</output>
+    <button class="vbtn" id="btn-sys-mute" type="button">SYS MUTE</button>
+    <div class="sep"></div>
+    <a class="vbtn" href="/" id="btn-back">DASHBOARD</a>
+    <a class="vbtn" href="/assets/productivity.html" id="btn-prod">FOCUS</a>
+  </div>
+
+<script>
+const tEl = document.getElementById('t');
+const sEl = document.getElementById('s');
+const dEl = document.getElementById('d');
+const box = document.getElementById('box');
+const tickSlider = document.getElementById('tick-vol');
+const tickOut = document.getElementById('tick-out');
+const muteBtn = document.getElementById('btn-mute');
+const sysSlider = document.getElementById('sys-vol');
+const sysOut = document.getElementById('sys-out');
+const sysMuteBtn = document.getElementById('btn-sys-mute');
+
+let tickCount = 0;
+let tickVol = Number(localStorage.getItem('ops_tick_vol') ?? 90);
+let tickMuted = localStorage.getItem('ops_tick_muted') === '1';
+
+function syncTickUI() {
+  tickSlider.value = tickVol;
+  tickOut.textContent = tickMuted ? 'OFF' : `${tickVol}%`;
+  muteBtn.classList.toggle('on', !tickMuted);
+  muteBtn.textContent = tickMuted ? 'TICK OFF' : 'TICK ON';
+}
+syncTickUI();
+
+/* Auto-hide volume bar after 5s of inactivity */
+let idleTimer = null;
+function wakeBar() {
+  document.body.classList.remove('idle');
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => document.body.classList.add('idle'), 5000);
+}
+['mousemove', 'mousedown', 'touchstart', 'keydown'].forEach(ev =>
+  document.addEventListener(ev, () => { wakeBar(); initAudio(); }, { passive: true })
+);
+wakeBar();
+
+let audioCtx = null, tickBuf = null;
+function initAudio() {
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) {
+      audioCtx = new Ctx();
+      const len = Math.floor(audioCtx.sampleRate * 0.015);
+      tickBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const ch = tickBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        const t = i / audioCtx.sampleRate;
+        ch[i] = Math.sin(2 * Math.PI * 1450 * t) * Math.exp(-t * 280);
+      }
+    }
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+}
+
+let lastTickEpoch = -1;
+function playTick(force) {
+  if (document.hidden || tickMuted || tickVol <= 0) return;
+  const epochSec = Math.floor(Date.now() / 1000);
+  if (!force && epochSec === lastTickEpoch) return;
+  lastTickEpoch = epochSec;
+  initAudio();
+  if (!audioCtx || audioCtx.state !== 'running' || !tickBuf) return;
+  const src = audioCtx.createBufferSource();
+  const gain = audioCtx.createGain();
+  src.buffer = tickBuf;
+  gain.gain.value = Math.max(0.02, tickVol / 100);
+  src.connect(gain);
+  gain.connect(audioCtx.destination);
+  src.start();
+}
+
+tickSlider.addEventListener('input', e => {
+  tickVol = Number(e.target.value);
+  if (tickVol > 0 && tickMuted) tickMuted = false;
+  localStorage.setItem('ops_tick_vol', String(tickVol));
+  localStorage.setItem('ops_tick_muted', tickMuted ? '1' : '0');
+  syncTickUI();
+  playTick(true);
+});
+
+muteBtn.addEventListener('click', () => {
+  tickMuted = !tickMuted;
+  localStorage.setItem('ops_tick_muted', tickMuted ? '1' : '0');
+  syncTickUI();
+  if (!tickMuted) playTick(true);
+});
+
+/* Optional Zenbook OS volume control when server.py is running */
+const API_BASE = location.protocol === 'http:' ? '' : 'http://localhost:8000';
+
+async function pollSysVol() {
+  try {
+    const r = await fetch(API_BASE + '/control.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error();
+    const d = await r.json();
+    if (d.volume_pct != null) {
+      sysSlider.value = d.volume_pct;
+      sysOut.textContent = d.muted ? 'MUTE' : `${d.volume_pct}%`;
+      sysMuteBtn.classList.toggle('on', !!d.muted);
+    }
+  } catch {
+    sysOut.textContent = 'OFF';
+  }
+}
+sysSlider.addEventListener('input', e => { sysOut.textContent = e.target.value + '%'; });
+sysSlider.addEventListener('change', async e => {
+  try {
+    await fetch(API_BASE + '/setvolume_local?pct=' + encodeURIComponent(e.target.value));
+    pollSysVol();
+  } catch {}
+});
+sysMuteBtn.addEventListener('click', async () => {
+  try {
+    await fetch(API_BASE + '/togglemute');
+    pollSysVol();
+  } catch {}
+});
+pollSysVol();
+
+let kioskSeq = null;
+async function checkKioskNav() {
+  if (location.protocol !== 'http:') return;
+  try {
+    const d = await (await fetch('/kiosk/target', { cache: 'no-store' })).json();
+    if (kioskSeq === null) { kioskSeq = d.seq; return; }
+    if (d.seq !== kioskSeq && d.url && d.url !== '/assets/screensaver.html') {
+      kioskSeq = d.seq;
+      window.location.href = d.url;
+    }
+  } catch {}
+}
+const navPollId = setInterval(checkKioskNav, 2500);
+checkKioskNav();
+
+let updateTimer = null, leaving = false;
+function cleanup() {
+  leaving = true;
+  clearTimeout(updateTimer);
+  clearTimeout(idleTimer);
+  clearInterval(navPollId);
+  if (audioCtx) { try { audioCtx.close(); } catch {} audioCtx = null; tickBuf = null; }
+}
+window.addEventListener('pagehide', cleanup);
+window.addEventListener('beforeunload', cleanup);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) clearTimeout(updateTimer);
+  else if (!leaving) update();
+});
+
+function update() {
+  if (leaving || document.hidden) return;
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const ss = now.getSeconds();
+  tEl.textContent = `${hh}:${mm}`;
+  sEl.textContent = String(ss).padStart(2, '0');
+  dEl.textContent = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  playTick(false);
+
+  if (tickCount % 30 === 0) {
+    box.style.left = (34 + Math.random() * 32).toFixed(1) + '%';
+    box.style.top  = (34 + Math.random() * 32).toFixed(1) + '%';
+  }
+  tickCount++;
+  updateTimer = setTimeout(update, Math.max(200, 1000 - (Date.now() % 1000) + 15));
+}
+update();
+</script>
+</body>
+</html>

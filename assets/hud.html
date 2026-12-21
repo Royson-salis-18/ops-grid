@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>J.A.R.V.I.S. TACTICAL COCKPIT // ZENBOOK KIOSK</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700;800;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --bg-void: #000000;
+  --bg-panel: #080808;
+  --bg-sub: #040404;
+  --bg-card: #0e0e0e;
+
+  --crimson: #ff7a00;
+  --crimson-glow: rgba(255, 122, 0, 0.6);
+  --crimson-dim: rgba(255, 122, 0, 0.14);
+
+  --zen: #ff7a00;
+  --zen-glow: rgba(255, 122, 0, 0.6);
+  --zen-dim: rgba(255, 122, 0, 0.14);
+
+  --fed: #ffffff;
+  --fed-glow: rgba(255, 255, 255, 0.5);
+
+  --green: #ff7a00;
+  --text-pure: #ffffff;
+  --text-bright: #f2f2f2;
+  --text-dim: #a3a3a3;
+  --text-muted: #737373;
+
+  --border-dim: #1f1f1f;
+  --border-mid: #2e2e2e;
+  --hairline: rgba(255, 255, 255, 0.14);
+
+  --font-hud: 'Orbitron', system-ui, sans-serif;
+  --font-ui: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: var(--bg-void);
+  color: var(--text-pure);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.cockpit-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 14px;
+  gap: 8px;
+  background: radial-gradient(circle at 50% 0%, #140a00 0%, #000000 75%);
+  border: 1px solid var(--border-mid);
+}
+
+/* TOP COCKPIT HEADER BAR */
+.cockpit-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-mid);
+  border-left: 4px solid var(--crimson);
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.hdr-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.hdr-mark {
+  font-family: var(--font-hud);
+  font-size: 13px;
+  font-weight: 900;
+  color: #fff;
+  letter-spacing: 1.5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hdr-mark .crimson-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--crimson);
+  box-shadow: 0 0 8px var(--crimson);
+}
+.hdr-sub {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.hdr-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hud-close-btn {
+  background: var(--crimson-dim);
+  border: 1.5px solid var(--crimson);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  padding: 6px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  box-shadow: 0 0 15px rgba(255, 122, 0, 0.4);
+  transition: all 0.15s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hud-close-btn:hover {
+  background: var(--crimson);
+  color: #000;
+  box-shadow: 0 0 25px var(--crimson);
+  transform: scale(1.02);
+}
+
+/* MAIN COCKPIT GRID */
+.cockpit-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 310px 1fr 340px;
+  gap: 8px;
+  min-height: 0;
+}
+
+/* COCKPIT CARD STYLES */
+.c-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-dim);
+  border-radius: 5px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.c-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--hairline);
+  font-family: var(--font-hud);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  color: #fff;
+  flex-shrink: 0;
+}
+.c-card-body {
+  flex: 1;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+/* SECTION 1: HARDWARE & KIOSK COMMANDS */
+.ctrl-group-title {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 800;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 3px;
+}
+.preset-btn-row {
+  display: flex;
+  gap: 4px;
+}
+.preset-btn {
+  flex: 1;
+  background: var(--bg-sub);
+  border: 1px solid var(--border-mid);
+  color: var(--text-bright);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  padding: 6px 0;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: center;
+}
+.preset-btn:hover {
+  border-color: var(--zen);
+  color: var(--zen);
+  background: var(--zen-dim);
+}
+.action-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.action-tile {
+  background: var(--bg-sub);
+  border: 1px solid var(--border-mid);
+  border-radius: 4px;
+  padding: 10px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: center;
+}
+.action-tile:hover {
+  border-color: var(--crimson);
+  background: var(--crimson-dim);
+}
+.action-tile .name {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 800;
+  color: #fff;
+}
+
+/* SECTION 2: CENTER LIVE RADAR & FLEET MATRIX */
+.radar-stage-box {
+  flex: 1;
+  background: #050505;
+  border: 1px solid var(--border-dim);
+  border-radius: 4px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 8px;
+  min-height: 0;
+}
+.radar-metrics-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.radar-metric-box {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-dim);
+  border-radius: 4px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.radar-metric-box .label {
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+.radar-metric-box .val {
+  font-family: var(--font-hud);
+  font-size: 13px;
+  font-weight: 900;
+  color: #fff;
+  margin-top: 2px;
+}
+
+.radar-console-box {
+  flex: 1;
+  background: #050505;
+  border: 1px solid var(--border-mid);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+.console-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--hairline);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 800;
+  color: var(--text-dim);
+}
+.console-feed {
+  flex: 1;
+  padding: 6px 8px;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  line-height: 1.4;
+  color: var(--text-bright);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.feed-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.feed-line .tag {
+  color: var(--crimson);
+  font-weight: 800;
+}
+
+/* SECTION 3: SYSTEM HARDWARE STATUS & BATTERY */
+.hw-stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 6px;
+  background: var(--bg-sub);
+  border: 1px solid var(--border-dim);
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+}
+.hw-stat-row .lbl { color: var(--text-dim); }
+.hw-stat-row .val { color: #fff; font-weight: 800; }
+
+.cmd-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-mid);
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+.cmd-bar-lead {
+  color: var(--crimson);
+  font-family: var(--font-mono);
+  font-weight: 900;
+  font-size: 13px;
+}
+.cmd-bar input {
+  flex: 1;
+  background: var(--bg-sub);
+  border: 1px solid var(--border-mid);
+  border-radius: 3px;
+  padding: 7px 10px;
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  outline: none;
+}
+.cmd-bar input:focus { border-color: var(--crimson); }
+.cmd-reply {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--text-dim);
+  padding: 0 12px;
+  min-height: 11px;
+  flex-shrink: 0;
+}
+.cmd-reply.answered { color: #fff; }
+
+.cockpit-footer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-mid);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  color: var(--text-dim);
+}
+.cockpit-footer-bar .esc-hint {
+  color: var(--crimson);
+  font-weight: 800;
+}
+</style>
+</head>
+<body>
+
+<div class="cockpit-shell">
+  <!-- TOP COCKPIT HEADER BAR -->
+  <header class="cockpit-header">
+    <div class="hdr-title-group">
+      <div class="hdr-mark">
+        <span class="crimson-dot"></span>
+        <span>OPS COMMAND // J.A.R.V.I.S. TACTICAL COCKPIT</span>
+      </div>
+      <div class="hdr-sub">ZENBOOK KIOSK HOST · SECONDARY NODE MATRIX</div>
+    </div>
+    <div class="hdr-actions" style="display:flex;gap:8px;align-items:center;">
+      <button class="hud-close-btn" onclick="window.location.href='/'" title="Back to System Dashboard" style="border-color:var(--text-pure);color:var(--text-pure);">
+        SYS DASHBOARD
+      </button>
+      <button id="btn-close-hud" class="hud-close-btn" onclick="closeHud()" title="Close Cockpit Overlay">
+        CLOSE COCKPIT [ESC]
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN COCKPIT GRID -->
+  <main class="cockpit-grid">
+    <!-- LEFT: KIOSK & HARDWARE CONTROLS -->
+    <section class="c-card">
+      <div class="c-card-head">
+        <span>HARDWARE & KIOSK CONTROLS</span>
+        <span style="color:var(--zen);">SYSFS DIRECT</span>
+      </div>
+      <div class="c-card-body">
+        <div>
+          <div class="ctrl-group-title">LCD BACKLIGHT PRESETS (INTEL_BACKLIGHT)</div>
+          <div class="preset-btn-row">
+            <button class="preset-btn" onclick="setBacklight(15)">15%</button>
+            <button class="preset-btn" onclick="setBacklight(30)">30%</button>
+            <button class="preset-btn" onclick="setBacklight(50)">50%</button>
+            <button class="preset-btn" onclick="setBacklight(70)">70%</button>
+            <button class="preset-btn" onclick="setBacklight(100)">100%</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="ctrl-group-title">AUDIO MASTER GAIN</div>
+          <div class="preset-btn-row">
+            <button class="preset-btn" onclick="setVolume(0)">MUTE</button>
+            <button class="preset-btn" onclick="setVolume(30)">30%</button>
+            <button class="preset-btn" onclick="setVolume(60)">60%</button>
+            <button class="preset-btn" onclick="setVolume(85)">85%</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="ctrl-group-title">TACTICAL KIOSK COMMANDS</div>
+          <div class="action-grid">
+            <div class="action-tile" onclick="reloadKiosk()">
+              <div class="name">RELOAD KIOSK</div>
+            </div>
+            <div class="action-tile" onclick="restartDashboard()">
+              <div class="name">RESTART SERVICE</div>
+            </div>
+            <div class="action-tile" onclick="pingFedora()">
+              <div class="name">PING FEDORA</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:auto; padding:8px; background:var(--bg-sub); border:1px solid var(--border-mid); border-radius:4px;">
+          <div style="font-family:var(--font-mono); font-size:8px; color:var(--text-dim);">ZENBOOK HARDWARE SPEC</div>
+          <div style="font-family:var(--font-mono); font-size:9px; font-weight:800; color:#fff; margin-top:2px;">Intel Core i3-4030U · 4GB RAM · 1366x768 TN LCD</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CENTER: REAL-TIME RADAR METRICS & LOG INSPECTOR -->
+    <section class="c-card">
+      <div class="c-card-head">
+        <span>FLEET TELEMETRY & SYSTEM INSPECTOR</span>
+        <span style="color:var(--green);">DUAL NODE LIVE</span>
+      </div>
+      <div class="c-card-body">
+        <div class="radar-metrics-row">
+          <div class="radar-metric-box">
+            <div class="label">ZENBOOK CPU</div>
+            <div class="val" id="hud-zen-cpu">--%</div>
+          </div>
+          <div class="radar-metric-box">
+            <div class="label">FEDORA CPU</div>
+            <div class="val" id="hud-fed-cpu">--%</div>
+          </div>
+          <div class="radar-metric-box">
+            <div class="label">FEDORA AMD iGPU</div>
+            <div class="val" id="hud-amd-gpu" style="color:var(--fed);">--%</div>
+          </div>
+          <div class="radar-metric-box">
+            <div class="label">FEDORA RTX 3050</div>
+            <div class="val" id="hud-rtx-gpu" style="color:var(--green);">--%</div>
+          </div>
+        </div>
+
+        <div class="radar-console-box">
+          <div class="console-head">
+            <span>LIVE SYSTEM JOURNAL FEED (JOURNALCTL SHORT-PRECISE)</span>
+            <span id="log-count-pill" style="color:var(--zen);">20 ENTRIES</span>
+          </div>
+          <div class="console-feed" id="hud-console-feed">
+            <div class="feed-line"><span class="tag">[SYSTEM]</span> Initializing tactical journal stream...</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: NODE HARDWARE SENSORS & POWER -->
+    <section class="c-card">
+      <div class="c-card-head">
+        <span>NODE DIAGNOSTICS & POWER MATRIX</span>
+        <span style="color:var(--crimson);">TELEMETRY</span>
+      </div>
+      <div class="c-card-body">
+        <div class="ctrl-group-title">ZENBOOK POWER SUBSYSTEM</div>
+        <div class="hw-stat-row">
+          <span class="lbl">BATTERY CHARGE</span>
+          <span class="val" id="hud-bat-pct" style="color:var(--zen);">--%</span>
+        </div>
+        <div class="hw-stat-row">
+          <span class="lbl">POWER SUPPLY</span>
+          <span class="val" id="hud-ac-status">AC ONLINE</span>
+        </div>
+        <div class="hw-stat-row">
+          <span class="lbl">CPU THERMAL</span>
+          <span class="val" id="hud-zen-temp">--°C</span>
+        </div>
+        <div class="hw-stat-row">
+          <span class="lbl">RAM UTILIZATION</span>
+          <span class="val" id="hud-zen-ram">-- MB</span>
+        </div>
+
+        <div class="ctrl-group-title" style="margin-top:6px;">FEDORA LINK & GRAPHICS SUBSYSTEM</div>
+        <div class="hw-stat-row">
+          <span class="lbl">AMD CEZANNE RADEON</span>
+          <span class="val" id="hud-amd-detail" style="color:var(--fed);">--</span>
+        </div>
+        <div class="hw-stat-row">
+          <span class="lbl">NVIDIA RTX 3050</span>
+          <span class="val" id="hud-rtx-detail" style="color:var(--green);">--</span>
+        </div>
+        <div class="hw-stat-row">
+          <span class="lbl">FEDORA THERMAL</span>
+          <span class="val" id="hud-fed-temp">--°C</span>
+        </div>
+        <div class="hw-stat-row">
+          <span class="lbl">FEDORA LOAD AVG</span>
+          <span class="val" id="hud-fed-load">--</span>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- COMMAND BAR: send a typed query/instruction to JARVIS -->
+  <div class="cmd-bar">
+    <span class="cmd-bar-lead">&rsaquo;</span>
+    <input type="text" id="cockpit-cmd-input" placeholder="QUERY OR INSTRUCT J.A.R.V.I.S..." autocomplete="off" spellcheck="false">
+    <button class="hud-close-btn" id="cockpit-cmd-send" style="box-shadow:none;">TRANSMIT</button>
+  </div>
+  <div class="cmd-reply" id="cockpit-cmd-reply"></div>
+
+  <!-- FOOTER STATUS BAR -->
+  <footer class="cockpit-footer-bar">
+    <div>OPS COMMAND MATRIX · KIOSK DISPLAY NODE · VER 7.4</div>
+    <div>PRESS <span class="esc-hint">[ESC]</span> TO RETURN TO MAIN DASHBOARD</div>
+  </footer>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  // Instant Rock-Solid Close Logic
+  window.closeHud = function() {
+    // 1. PostMessage to parent
+    try {
+      window.parent.postMessage({ action: 'close_hud' }, '*');
+    } catch (e) {}
+
+    // 2. Direct function call if parent is accessible
+    try {
+      if (window.parent && typeof window.parent.toggleModal === 'function') {
+        window.parent.toggleModal(false);
+      }
+    } catch (e) {}
+
+    // 3. Direct DOM access to parent modal if accessible
+    try {
+      if (window.parent && window.parent.document) {
+        const pModal = window.parent.document.getElementById('hud-modal');
+        if (pModal) {
+          pModal.classList.remove('show');
+          const pIframe = window.parent.document.getElementById('hud-iframe');
+          if (pIframe) pIframe.src = 'about:blank';
+        }
+      }
+    } catch (e) {}
+  };
+
+  // Keyboard Escape Handler - skipped while typing in the command bar, or
+  // "h" in "hello" would slam the cockpit shut mid-word.
+  window.addEventListener('keydown', function(e) {
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+    if (e.key === 'Escape' || e.key === 'Esc' || e.key === 'h' || e.key === 'H') {
+      e.preventDefault();
+      closeHud();
+    }
+  });
+
+  // Hardware Backlight Controller
+  window.setBacklight = function(pct) {
+    fetch('/setbrightness?pct=' + pct).catch(() => {});
+  };
+
+  window.setVolume = function(pct) {
+    fetch('/setvolume?pct=' + pct).catch(() => {});
+  };
+
+  window.reloadKiosk = function() {
+    try {
+      window.parent.location.reload();
+    } catch(e) {
+      window.location.reload();
+    }
+  };
+
+  window.restartDashboard = function() {
+    fetch('/restart').catch(() => {});
+    setTimeout(() => { closeHud(); }, 800);
+  };
+
+  window.pingFedora = function() {
+    const feed = document.getElementById('hud-console-feed');
+    const start = performance.now();
+    const PEER_HOST = location.hostname || 'localhost';
+    fetch(`http://${PEER_HOST}:8000/stats.json`, { mode: 'cors' })
+      .then(() => {
+        const ms = (performance.now() - start).toFixed(1);
+        if (feed) {
+          const div = document.createElement('div');
+          div.className = 'feed-line';
+          div.innerHTML = '<span class="tag">[PING]</span> PEER NODE RTT: <strong>' + ms + ' ms</strong> · LIVE';
+          feed.prepend(div);
+        }
+      })
+      .catch(() => {
+        if (feed) {
+          const div = document.createElement('div');
+          div.className = 'feed-line';
+          div.innerHTML = '<span class="tag">[PING]</span> PEER NODE LINK FAILED / TIMEOUT';
+          feed.prepend(div);
+        }
+      });
+  };
+
+  // Live Telemetry Polling
+  function updateTelemetry() {
+    // 1. Zenbook Stats
+    fetch('/stats.json')
+      .then(r => r.json())
+      .then(d => {
+        if (d.cpu_pct !== undefined) document.getElementById('hud-zen-cpu').textContent = d.cpu_pct + '%';
+        if (d.battery) {
+          document.getElementById('hud-bat-pct').textContent = d.battery.capacity + '%';
+          document.getElementById('hud-ac-status').textContent = d.battery.ac_online ? 'AC ONLINE' : 'ON BATTERY';
+        }
+        if (d.temp !== undefined) document.getElementById('hud-zen-temp').textContent = (d.temp || '--') + '°C';
+        if (d.ram_used_mb) document.getElementById('hud-zen-ram').textContent = d.ram_used_mb + ' / ' + d.ram_total_mb + ' MB';
+
+        // Logs
+        if (d.logs && Array.isArray(d.logs)) {
+          const feed = document.getElementById('hud-console-feed');
+          if (feed) {
+            feed.innerHTML = d.logs.slice(-16).map(l => {
+              return '<div class="feed-line"><span class="tag">[ZENBOOK]</span> ' + escapeHtml(l) + '</div>';
+            }).join('');
+          }
+        }
+      })
+      .catch(() => {});
+
+    // 2. Fedora Stats
+    fetch(`http://${PEER_HOST}:8000/stats.json`)
+      .then(r => r.json())
+      .then(d => {
+        if (d.cpu_pct !== undefined) document.getElementById('hud-fed-cpu').textContent = d.cpu_pct + '%';
+        if (d.temp !== undefined) document.getElementById('hud-fed-temp').textContent = (d.temp || '--') + '°C';
+        if (d.load) document.getElementById('hud-fed-load').textContent = d.load.l1 + ', ' + d.load.l5;
+
+        // Dual GPU
+        if (d.gpu) {
+          if (d.gpu.amd && d.gpu.amd.available) {
+            document.getElementById('hud-amd-gpu').textContent = d.gpu.amd.util + '%';
+            document.getElementById('hud-amd-detail').textContent = d.gpu.amd.util + '% · ' + d.gpu.amd.mem_used + 'MB · ' + d.gpu.amd.temp + '°C';
+          }
+          if (d.gpu.nvidia && d.gpu.nvidia.available) {
+            document.getElementById('hud-rtx-gpu').textContent = d.gpu.nvidia.util + '%';
+            document.getElementById('hud-rtx-detail').textContent = (d.gpu.nvidia.util > 0 ? (d.gpu.nvidia.util + '%') : 'STANDBY') + ' · ' + d.gpu.nvidia.temp + '°C';
+          }
+        }
+      })
+      .catch(() => {});
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  setInterval(updateTelemetry, 2500);
+  updateTelemetry();
+
+  // Command bar - sends a typed query/instruction straight to JARVIS on
+  // Fedora. This iframe is a normal web page (not a WebKitGTK view like
+  // the real desktop HUD), so it can't use window.webkit.messageHandlers -
+  // it talks over the same HTTP bridge the main dashboard's AI
+  // transmission box already uses.
+  const cockpitCmdInput = document.getElementById('cockpit-cmd-input');
+  const cockpitCmdSend = document.getElementById('cockpit-cmd-send');
+  const cockpitCmdReply = document.getElementById('cockpit-cmd-reply');
+  function transmitCockpitCmd() {
+    const q = cockpitCmdInput.value.trim();
+    if (!q) return;
+    cockpitCmdInput.value = '';
+    cockpitCmdReply.className = 'cmd-reply';
+    cockpitCmdReply.textContent = '> ' + q;
+    fetch(`http://${PEER_HOST}:8000/jarvis/ask?q=` + encodeURIComponent(q))
+      .then(res => res.json())
+      .then(d => {
+        cockpitCmdReply.className = 'cmd-reply answered';
+        cockpitCmdReply.textContent = d.reply || 'Acknowledged.';
+      })
+      .catch(() => {
+        cockpitCmdReply.className = 'cmd-reply answered';
+        cockpitCmdReply.textContent = 'Command channel unreachable.';
+      });
+  }
+  cockpitCmdSend.onclick = transmitCockpitCmd;
+  cockpitCmdInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') transmitCockpitCmd();
+  });
+})();
+</script>
+</body>
+</html>

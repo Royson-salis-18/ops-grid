@@ -1,0 +1,2176 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#050505">
+  <title>HOME SYSTEMS // OPS GRID</title>
+  <style>
+    :root {
+      --bk: #050505;
+      --bk2: #0b0b0b;
+      --bk3: #131313;
+      --o: #d94e00;
+      --o2: #ff8a3d;
+      --o3: #ffd9bf;
+      --w: #f4f4f4;
+      --mute: #b9b2ac;
+      --dim: #7d7770;
+      --red: #ff2d1a;
+      --rule: rgba(217, 78, 0, .35);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --disp: "Arial Narrow", "Franklin Gothic Condensed", "Arial Black", Impact, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    html,
+    body {
+      min-height: 100%;
+      background: var(--bk);
+      color: var(--o3);
+      font: 12px/1.35 var(--mono)
+    }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse 60% 45% at 85% -8%, rgba(217, 78, 0, .14), transparent 60%),
+        radial-gradient(ellipse 50% 55% at -8% 110%, rgba(217, 78, 0, .08), transparent 60%), var(--bk)
+    }
+
+    button,
+    a,
+    input {
+      font: inherit
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--o2);
+      outline-offset: 2px
+    }
+
+    .app {
+      padding: 12px 14px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 0
+    }
+
+    /* 12-col x 3-row asymmetric grid (36/36 cells, zero overlap):
+   Row 1-2: Zenbook (1-4) | Mac mini (5-9) | Eye (10-12, row 1) + Top Procs (10-12, row 2)
+   Row 3:   3D Link Map (1-4) | Load Rings (5-6) | Zenbook Transfer (7-9) | Kiosk & Action (10-12) */
+    .stage {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-rows: minmax(0, 1.15fr) minmax(0, .88fr) minmax(0, .98fr)
+    }
+
+    .zen {
+      grid-column: 1/5;
+      grid-row: 1/3;
+      padding-left: 22px;
+      clip-path: polygon(22px 0, calc(100% - 40px) 0, calc(100% - 22px) 16px, 100% 16px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 22px)
+    }
+
+    .mac {
+      grid-column: 5/10;
+      grid-row: 1/3;
+      clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 16px 100%, 0 calc(100% - 16px))
+    }
+
+    .eye {
+      grid-column: 10/13;
+      grid-row: 1;
+      padding: 10px 12px;
+      clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 16px)
+    }
+
+    .rank {
+      grid-column: 10/13;
+      grid-row: 2;
+      padding: 10px 14px;
+      clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 16px 100%, 0 calc(100% - 16px))
+    }
+
+    .link {
+      grid-column: 1/5;
+      grid-row: 3;
+      clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 14px)
+    }
+
+    .rings {
+      grid-column: 5/7;
+      grid-row: 3;
+      padding: 10px 12px;
+      clip-path: polygon(0 14px, 14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%)
+    }
+
+    .ops {
+      grid-column: 7/10;
+      grid-row: 3;
+      clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 14px)
+    }
+
+    .ctl {
+      grid-column: 10/13;
+      grid-row: 3;
+      padding: 0;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 0;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 14px 100%, 0 calc(100% - 14px))
+    }
+
+    .panel {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 16px;
+      overflow: hidden;
+      background: linear-gradient(165deg, #171717, #070707 55%, #0c0c0c);
+      border: 1px solid var(--rule);
+      clip-path: polygon(22px 0, calc(100% - 40px) 0, calc(100% - 22px) 18px, 100% 18px, 100% calc(100% - 18px), calc(100% - 18px) 100%, 18px 100%, 0 calc(100% - 18px), 0 22px);
+      animation: rise .6s cubic-bezier(.2, .8, .2, 1) both
+    }
+
+    .panel::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(115deg, rgba(255, 255, 255, .07), transparent 35%, transparent 65%, rgba(255, 255, 255, .03))
+    }
+
+    .panel::after {
+      display: none
+    }
+
+    .panel>* {
+      position: relative
+    }
+
+    .node {
+      --node: var(--o);
+      --nrule: rgba(217, 78, 0, .4);
+      --nsoft: rgba(217, 78, 0, .1)
+    }
+
+    .node.mac {
+      --node: #fff;
+      --nrule: rgba(255, 255, 255, .3);
+      --nsoft: rgba(255, 255, 255, .07);
+      --mute: #d0d0d0;
+      background: linear-gradient(170deg, #202020, #0a0a0a 42%, #070707)
+    }
+
+    .node.mac::after {
+      display: none
+    }
+
+    .node.offline {
+      filter: grayscale(.85) brightness(.6)
+    }
+
+    .node.stale .gauges {
+      opacity: .7
+    }
+
+    .tag {
+      font: 800 10px var(--mono);
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--mute)
+    }
+
+    .tag b {
+      color: var(--o)
+    }
+
+    .tag-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap
+    }
+
+    .legend {
+      display: flex;
+      gap: 10px;
+      font: 800 8.5px var(--mono);
+      letter-spacing: .1em;
+      color: var(--mute);
+      flex-wrap: wrap
+    }
+
+    .legend i {
+      display: inline-block;
+      width: 12px;
+      border-top: 2px solid var(--o);
+      vertical-align: middle;
+      margin-right: 4px
+    }
+
+    .legend i.s {
+      border-top-color: #fff
+    }
+
+    .fillbox {
+      position: relative;
+      flex: 1;
+      min-height: 80px;
+      border: 1px solid var(--rule);
+      background: rgba(0, 0, 0, .6)
+    }
+
+    .fillbox canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%
+    }
+
+    .na {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font: 800 10px var(--mono);
+      color: var(--dim);
+      letter-spacing: .14em
+    }
+
+    .head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: flex-start;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--nrule)
+    }
+
+    .idx {
+      font: 800 10px var(--mono);
+      letter-spacing: .16em;
+      color: var(--node)
+    }
+
+    .name {
+      font: 900 clamp(22px, 2.4vw, 34px)/.95 var(--disp);
+      color: #fff;
+      text-transform: uppercase;
+      letter-spacing: -.5px;
+      margin-top: 4px;
+      text-shadow: 0 0 22px rgba(255, 255, 255, .12)
+    }
+
+    .node.mac .name {
+      text-shadow: 0 0 22px rgba(255, 255, 255, .28)
+    }
+
+    .model {
+      font: 600 11px var(--mono);
+      color: var(--mute);
+      margin-top: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 36ch
+    }
+
+    .holo {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      flex: 0 0 auto
+    }
+
+    .orb {
+      width: 70px;
+      height: 70px;
+      display: block
+    }
+
+    .status {
+      font: 800 9.5px var(--mono);
+      letter-spacing: .14em;
+      color: var(--mute);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap
+    }
+
+    .status i {
+      width: 7px;
+      height: 7px;
+      background: #2a2a2a;
+      display: inline-block;
+      transform: rotate(45deg)
+    }
+
+    .status i.up {
+      background: var(--node);
+      box-shadow: 0 0 10px var(--node)
+    }
+
+    .status.bad {
+      color: var(--red)
+    }
+
+    .gauges {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px
+    }
+
+    .gauge {
+      display: grid;
+      grid-template-columns: 64px 1fr;
+      gap: 10px;
+      align-items: center;
+      padding: 7px 9px;
+      background: #050505;
+      border: 1px solid var(--nrule);
+      clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px))
+    }
+
+    .gauge.hot {
+      border-color: var(--red);
+      animation: warn 1.2s ease-in-out infinite
+    }
+
+    .ring {
+      width: 62px;
+      height: 62px
+    }
+
+    .ring circle {
+      fill: none;
+      stroke-width: 6
+    }
+
+    .ring .trk {
+      stroke: rgba(255, 255, 255, .08)
+    }
+
+    .ring .val {
+      stroke: var(--node);
+      filter: drop-shadow(0 0 5px var(--node))
+    }
+
+    .gauge.hot .ring .val {
+      stroke: var(--red);
+      filter: none
+    }
+
+    .gval {
+      font: 900 clamp(20px, 2.1vw, 28px)/1 var(--disp);
+      color: #fff;
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums
+    }
+
+    .gauge.hot .gval {
+      color: var(--red)
+    }
+
+    .gdet {
+      font: 600 10.5px var(--mono);
+      color: var(--mute);
+      margin-top: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis
+    }
+
+    .graph {
+      position: relative;
+      flex: 1;
+      min-height: 66px;
+      border: 1px solid var(--nrule);
+      background: rgba(0, 0, 0, .55)
+    }
+
+    .graph canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%
+    }
+
+    .graph-h {
+      position: absolute;
+      top: 5px;
+      left: 9px;
+      right: 9px;
+      display: flex;
+      justify-content: space-between;
+      font: 800 9px var(--mono);
+      letter-spacing: .14em;
+      color: var(--mute);
+      z-index: 1
+    }
+
+    .graph-h b {
+      color: var(--node)
+    }
+
+    .tick-strip {
+      position: absolute;
+      right: 7px;
+      top: 52%;
+      transform: translateY(-50%);
+      width: 6px;
+      height: 96px;
+      pointer-events: none;
+      opacity: .55;
+      background: repeating-linear-gradient(180deg, var(--node, var(--o)) 0 1px, transparent 1px 4px)
+    }
+
+    .edge-tag {
+      position: absolute;
+      left: 5px;
+      top: 50%;
+      transform: translateY(-50%) rotate(-90deg);
+      font: 800 8px var(--mono);
+      letter-spacing: .22em;
+      color: var(--mute);
+      pointer-events: none;
+      white-space: nowrap
+    }
+
+    .facts {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-top: 1px solid var(--nrule);
+      border-bottom: 1px solid var(--nrule)
+    }
+
+    .zen .facts {
+      background: #e8e8e8;
+      color: #000;
+      border: 0;
+      clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+      padding: 2px 4px
+    }
+
+    .zen .fact {
+      border-right: 1px solid rgba(0, 0, 0, .18)
+    }
+
+    .zen .fact-l {
+      color: #444
+    }
+
+    .zen .fact-v {
+      color: #000;
+      font-weight: 900
+    }
+
+    .fact {
+      padding: 5px 8px;
+      border-right: 1px solid var(--nrule);
+      min-width: 0
+    }
+
+    .fact:last-child {
+      border-right: 0
+    }
+
+    .fact-l {
+      font: 800 8.5px var(--mono);
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--mute);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis
+    }
+
+    .fact-v {
+      font: 800 12px var(--mono);
+      color: #fff;
+      margin-top: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis
+    }
+
+    .procs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px
+    }
+
+    .proc {
+      min-width: 0;
+      padding: 5px 8px;
+      background: var(--bk3);
+      border-left: 3px solid var(--node);
+      transition: background .2s
+    }
+
+    .proc:hover {
+      background: var(--nsoft)
+    }
+
+    .proc-n {
+      font: 800 10.5px var(--mono);
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis
+    }
+
+    .proc-m {
+      font: 700 9px var(--mono);
+      color: var(--mute);
+      margin-top: 2px;
+      white-space: nowrap
+    }
+
+    .foot {
+      display: flex;
+      justify-content: space-between;
+      font: 700 9.5px var(--mono);
+      color: var(--mute);
+      letter-spacing: .06em;
+      margin-top: auto
+    }
+
+    .foot b {
+      color: #fff
+    }
+
+    /* fleet core (pure pitch black behind original red J.A.R.V.I.S. eye) */
+    .eye {
+      background: #000000;
+      border-color: rgba(255, 30, 56, .5)
+    }
+
+    .eye::before {
+      display: none
+    }
+
+    .eye::after {
+      background: linear-gradient(90deg, transparent, #ff1e38, transparent)
+    }
+
+    .eye-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 6px
+    }
+
+    .eye-title {
+      font: 900 13px var(--disp);
+      color: #fff;
+      text-transform: uppercase;
+      letter-spacing: .4px
+    }
+
+    .eye-title span {
+      display: block;
+      font: 800 8px var(--mono);
+      color: #ff1e38;
+      letter-spacing: .14em;
+      margin-top: 2px
+    }
+
+    .eye-meta {
+      text-align: right;
+      font: 800 8px var(--mono);
+      letter-spacing: .08em;
+      color: var(--mute);
+      line-height: 1.4
+    }
+
+    .eye-meta b {
+      color: #fff
+    }
+
+    .eye-stage {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center
+    }
+
+    .eye-frame {
+      width: min(100%, 152px);
+      aspect-ratio: 1/1;
+      height: auto;
+      border: 0;
+      display: block;
+      background: #000
+    }
+
+    .eye-read {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-top: 1px solid rgba(255, 30, 56, .3);
+      padding-top: 4px
+    }
+
+    .eye-read small {
+      display: block;
+      font: 800 7.5px var(--mono);
+      letter-spacing: .12em;
+      color: var(--mute)
+    }
+
+    .eye-read b {
+      font: 900 18px/1 var(--disp);
+      color: #ff1e38;
+      font-variant-numeric: tabular-nums
+    }
+
+    /* analytics */
+    .rank-box {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px
+    }
+
+    .rank-box .fillbox {
+      flex: 1.25;
+      min-height: 58px
+    }
+
+    .rank-box .fillbox.net {
+      flex: 1;
+      min-height: 46px
+    }
+
+    .net-mini {
+      font: 800 9.5px var(--mono);
+      color: #fff;
+      display: flex;
+      justify-content: space-between;
+      border-top: 1px solid var(--rule);
+      padding-top: 4px
+    }
+
+    /* operations */
+    .feed {
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      font: 600 10.5px/1.5 var(--mono);
+      color: #fff
+    }
+
+    .line {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      opacity: 0;
+      animation: rise .35s ease forwards
+    }
+
+    .line:before {
+      content: "▸ ";
+      color: var(--o)
+    }
+
+    .line.err {
+      color: var(--red)
+    }
+
+    .line.err:before {
+      color: var(--red)
+    }
+
+    .ops-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+      min-height: 0
+    }
+
+    .ops-row .fillbox {
+      flex: 1;
+      min-height: 95px
+    }
+
+    .ops-row .feed {
+      flex: 0 0 auto;
+      max-height: 36px
+    }
+
+    .ctl-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+      justify-content: space-between
+    }
+
+    .ctrl {
+      display: flex;
+      align-items: center;
+      gap: 8px
+    }
+
+    .ctrl label {
+      font: 900 10px var(--disp);
+      color: #fff;
+      text-transform: uppercase;
+      white-space: nowrap
+    }
+
+    .ctrl input[type=range] {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 14px;
+      background: transparent;
+      cursor: pointer
+    }
+
+    .ctrl input[type=range]::-webkit-slider-runnable-track {
+      height: 5px;
+      background: linear-gradient(90deg, var(--o) var(--p, 50%), var(--bk3) var(--p, 50%))
+    }
+
+    .ctrl input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px;
+      height: 18px;
+      background: #000;
+      border: 2px solid var(--o);
+      margin-top: -6.5px;
+      box-shadow: 0 0 10px var(--o)
+    }
+
+    .ctrl input[type=range]::-moz-range-track {
+      height: 5px;
+      background: var(--bk3)
+    }
+
+    .ctrl input[type=range]::-moz-range-progress {
+      height: 5px;
+      background: var(--o)
+    }
+
+    .ctrl input[type=range]::-moz-range-thumb {
+      width: 12px;
+      height: 18px;
+      background: #000;
+      border: 2px solid var(--o);
+      border-radius: 0
+    }
+
+    .ctrl output {
+      font: 900 15px var(--disp);
+      color: var(--o2);
+      min-width: 48px;
+      text-align: right;
+      font-variant-numeric: tabular-nums
+    }
+
+    .live {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font: 800 10px var(--mono);
+      letter-spacing: .1em;
+      color: var(--mute)
+    }
+
+    .live i {
+      width: 7px;
+      height: 7px;
+      background: #2a2a2a;
+      display: inline-block;
+      transform: rotate(45deg)
+    }
+
+    .live i.up {
+      background: var(--o);
+      box-shadow: 0 0 8px var(--o)
+    }
+
+    .clock {
+      font: 900 15px var(--mono);
+      color: #fff;
+      font-variant-numeric: tabular-nums
+    }
+
+    .ctl-left {
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 7px;
+      min-width: 0;
+      min-height: 0
+    }
+
+    .ctl-accent {
+      background: var(--o);
+      color: #000;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 7px;
+      clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%)
+    }
+
+    .ctl-accent .clock {
+      color: #000;
+      font-size: 16px
+    }
+
+    .ctl-accent .live {
+      color: #000;
+      font-weight: 900
+    }
+
+    .ctl-accent .live i.up {
+      background: #000;
+      box-shadow: none
+    }
+
+    .ctl-accent .sbtn {
+      background: #000;
+      color: #fff;
+      border-color: #000;
+      min-height: 28px;
+      padding: 4px 6px
+    }
+
+    .ctl-accent .sbtn:hover {
+      background: #fff;
+      color: #000
+    }
+
+    .side-btns {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px
+    }
+
+    .sbtn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 30px;
+      padding: 4px;
+      background: var(--bk3);
+      border: 1px solid var(--rule);
+      color: #fff;
+      text-decoration: none;
+      font: 800 8.5px var(--mono);
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background .15s, color .15s
+    }
+
+    .sbtn:hover {
+      background: var(--o);
+      color: #000
+    }
+
+    .kv {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px
+    }
+
+    .kv div {
+      background: var(--bk3);
+      padding: 5px 7px;
+      border-left: 2px solid var(--o);
+      min-width: 0
+    }
+
+    .kv small {
+      display: block;
+      font: 800 8px var(--mono);
+      letter-spacing: .1em;
+      color: var(--mute);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis
+    }
+
+    .kv b {
+      display: block;
+      font: 900 13px var(--disp);
+      color: #fff;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis
+    }
+
+    /* centered tactical modal pop-up */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(0, 0, 0, .82);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s
+    }
+
+    .drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto
+    }
+
+    .drawer {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: min(860px, calc(100vw - 48px));
+      max-height: min(620px, calc(100vh - 48px));
+      z-index: 41;
+      background: linear-gradient(165deg, #141414, #060606 60%, #0a0a0a);
+      border: 1px solid var(--o);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, .95), 0 0 32px rgba(217, 78, 0, .22);
+      clip-path: polygon(22px 0, calc(100% - 40px) 0, calc(100% - 22px) 18px, 100% 18px, 100% calc(100% - 22px), calc(100% - 22px) 100%, 22px 100%, 0 calc(100% - 22px), 0 22px);
+      display: flex;
+      flex-direction: column;
+      transform: translate(-50%, -50%) scale(.94);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform .22s cubic-bezier(.2, .8, .2, 1), opacity .18s;
+      padding: 18px 22px;
+      gap: 12px
+    }
+
+    .drawer.open {
+      transform: translate(-50%, -50%) scale(1);
+      opacity: 1;
+      pointer-events: auto
+    }
+
+    .drawer-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 10px
+    }
+
+    .drawer-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap
+    }
+
+    .dtab {
+      padding: 7px 12px;
+      background: var(--bk3);
+      border: 1px solid var(--rule);
+      color: var(--mute);
+      font: 800 10px var(--mono);
+      letter-spacing: .12em;
+      cursor: pointer;
+      text-transform: uppercase
+    }
+
+    .dtab.on {
+      background: var(--o);
+      color: #000;
+      border-color: var(--o)
+    }
+
+    .dclose {
+      padding: 7px 12px;
+      background: var(--bk3);
+      border: 1px solid rgba(255, 255, 255, .3);
+      color: #fff;
+      font: 800 10px var(--mono);
+      cursor: pointer
+    }
+
+    .dclose:hover {
+      background: #fff;
+      color: #000
+    }
+
+    .drawer-body {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-right: 2px
+    }
+
+    .d-cols {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px
+    }
+
+    .dsec {
+      background: #000;
+      border: 1px solid var(--rule);
+      padding: 12px 14px
+    }
+
+    .dsec-title {
+      font: 800 10px var(--mono);
+      letter-spacing: .14em;
+      color: var(--o2);
+      text-transform: uppercase;
+      margin-bottom: 8px
+    }
+
+    .dgrid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font: 700 11px var(--mono);
+      color: #fff
+    }
+
+    .dgrid div {
+      background: var(--bk3);
+      padding: 6px 8px;
+      border-left: 2px solid var(--o);
+      min-width: 0
+    }
+
+    .dgrid small {
+      display: block;
+      font: 800 8px var(--mono);
+      color: var(--mute);
+      margin-bottom: 2px
+    }
+
+    .cores {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px
+    }
+
+    .core-row {
+      background: var(--bk3);
+      padding: 5px 8px;
+      font: 700 10px var(--mono)
+    }
+
+    .core-top {
+      display: flex;
+      justify-content: space-between;
+      color: #fff;
+      margin-bottom: 4px
+    }
+
+    .core-bar {
+      height: 5px;
+      background: #1f1f1f
+    }
+
+    .core-fill {
+      height: 100%;
+      background: var(--o)
+    }
+
+    .drow {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 8px;
+      background: var(--bk3);
+      color: #fff
+    }
+
+    .dlog {
+      padding: 4px 8px;
+      background: var(--bk3);
+      color: #f2f2f2;
+      font: 600 10px/1.4 var(--mono);
+      word-break: break-word
+    }
+
+    @keyframes runTop {
+      from {
+        left: -30%
+      }
+
+      to {
+        left: 100%
+      }
+    }
+
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(8px)
+      }
+
+      to {
+        opacity: 1;
+        transform: none
+      }
+    }
+
+    @keyframes warn {
+      50% {
+        box-shadow: 0 0 22px rgba(255, 45, 26, .35)
+      }
+    }
+
+    @media(max-width:1100px) {
+      .app {
+        min-height: 0
+      }
+
+      .stage {
+        grid-template-columns: 1fr;
+        grid-template-rows: none;
+        grid-auto-rows: auto
+      }
+
+      .zen,
+      .mac,
+      .eye,
+      .trend,
+      .rank,
+      .rings,
+      .link,
+      .ops,
+      .ctl {
+        grid-column: 1/-1;
+        grid-row: auto
+      }
+
+      .zen,
+      .mac {
+        min-height: 560px
+      }
+
+      .eye {
+        min-height: 460px
+      }
+
+      .trend,
+      .rank,
+      .link {
+        min-height: 300px
+      }
+
+      .ops-row,
+      .gauges,
+      .kv,
+      .facts {
+        grid-template-columns: 1fr 1fr
+      }
+
+      .facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr))
+      }
+
+      .ops-row {
+        grid-template-columns: 1fr
+      }
+
+      .sbtn {
+        min-height: 44px
+      }
+
+      .dtab,
+      .dclose {
+        min-height: 40px
+      }
+    }
+
+    @media(prefers-reduced-motion:reduce) {
+      * {
+        animation: none !important;
+        transition: none !important
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <main class="stage">
+      <section class="panel node zen" id="zen" aria-label="Zenbook node"></section>
+
+      <section class="panel node mac" id="mac" aria-label="Mac mini node"></section>
+
+      <aside class="panel eye" id="eyepanel" aria-label="Fleet core">
+        <div class="eye-top">
+          <div class="eye-title">Fleet core<span id="core-sub" role="status">CONNECTING</span></div>
+          <div class="eye-meta">STATE <b id="eye-state">IDLE</b><br>SAMPLES <b id="samples">0</b> · POLL 2.5S</div>
+        </div>
+        <div class="eye-stage">
+          <iframe id="eye-frame" class="eye-frame" src="/assets/eye.html" title="J.A.R.V.I.S. fleet eye"></iframe>
+        </div>
+        <div class="eye-read">
+          <div><small>FLEET LOAD · CPU AVG</small><b id="fleet">—</b></div>
+          <div style="text-align:right"><small>NODES ONLINE</small><b id="nodes">0/2</b></div>
+        </div>
+      </aside>
+
+      <section class="panel rank" aria-label="Top processes">
+        <div class="tag-row"><span class="tag"><b>//</b> Top processes · both nodes</span><span class="tag">Z / M
+            CPU%</span></div>
+        <div class="fillbox"><canvas id="rankc"></canvas>
+          <div class="na" id="rank-na">NO PROCESS DATA · N/A</div>
+        </div>
+      </section>
+
+      <section class="panel link" aria-label="3D link map">
+        <div class="tag-row"><span class="tag"><b>//</b> Link map · isometric</span><span class="tag">LOCAL
+            NETWORK</span></div>
+        <div class="fillbox"><canvas id="linkc"></canvas></div>
+      </section>
+
+      <section class="panel rings" aria-label="Load rings">
+        <div class="tag-row"><span class="tag"><b>//</b> Load rings</span><span class="tag" style="font-size:8px">CPU /
+            RAM</span></div>
+        <div class="fillbox"><canvas id="ringc"></canvas></div>
+      </section>
+
+      <section class="panel ops" aria-label="Transfer and journal">
+        <div class="tag-row">
+          <span class="tag"><b>//</b> Zenbook transfer</span>
+          <span class="tag" id="zen-net" style="color:#fff">RX — / TX — KB/S</span>
+          <span class="tag" id="net-peak">PEAK —</span>
+        </div>
+        <div class="ops-row">
+          <div class="fillbox"><canvas id="netc"></canvas>
+            <div class="na" id="net-na">NO NETWORK DATA · N/A</div>
+          </div>
+          <div class="feed" id="zen-logs" aria-live="off">
+            <div class="line">NO JOURNAL DATA · N/A</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel ctl" aria-label="Controls">
+        <div class="ctl-left">
+          <div class="ctrl">
+            <label for="bright" style="font-size:9.5px">Bright</label>
+            <input id="bright" type="range" min="1" max="100" value="50" aria-label="Brightness percent">
+            <output id="bright-val" for="bright" style="font-size:14px;min-width:40px">—</output>
+          </div>
+          <div class="kv">
+            <div><small>ZEN RTT</small><b id="lat-zen">—</b></div>
+            <div><small>MAC RTT</small><b id="lat-mac">—</b></div>
+            <div><small>AWAKE</small><b id="awake-ind">—</b></div>
+          </div>
+        </div>
+        <div class="ctl-accent">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">
+            <span class="live"><i id="lan"></i><span id="lan-txt">LAN</span></span>
+            <span class="tag" id="sync-state" style="color:#000;font-weight:900">NO LINK</span>
+            <span class="clock" id="clock">--:--:--</span>
+          </div>
+          <div class="side-btns">
+            <button class="sbtn" type="button" data-open="zen">ZEN</button>
+            <button class="sbtn" type="button" data-open="mac">MAC</button>
+            <button class="sbtn" type="button" data-open="charts">PROCS</button>
+            <button class="sbtn" type="button" data-open="logs">LOGS</button>
+            <a class="sbtn" href="/assets/productivity.html">FOCUS</a>
+            <a class="sbtn" href="/assets/screensaver.html">STBY</a>
+            <a class="sbtn" href="/assets/hud.html">HUD</a>
+            <button class="sbtn" type="button" id="btn-dash-tick">TICK</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="drawer-backdrop" id="drawer-bg"></div>
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Node details" aria-hidden="true">
+    <div class="drawer-head">
+      <div class="drawer-tabs" role="tablist">
+        <button class="dtab on" role="tab" type="button" data-switch="zen">Zenbook</button>
+        <button class="dtab" role="tab" type="button" data-switch="mac">Mac mini</button>
+        <button class="dtab" role="tab" type="button" data-switch="charts">Rings &amp; procs</button>
+        <button class="dtab" role="tab" type="button" data-switch="logs">Logs</button>
+      </div>
+      <button class="dclose" id="dclose" type="button">CLOSE [ESC]</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+
+  <script>
+    'use strict';
+    const CFG = {
+      ZEN_URL: '/stats.json',
+      MAC_URL: 'http://localhost:8001/stats.json',
+      CTRL_URL: '/control.json',
+      SET_URL: '/setbrightness?pct=',
+      POLL_MS: 4000, HIST: 45, NET_HIST: 30, TIMEOUT_MS: 4000
+    };
+    const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ORANGE = [217, 78, 0], WHITE = [255, 255, 255];
+    const RGB = { zen: ORANGE, mac: WHITE }, HEX = { zen: '#d94e00', mac: '#ffffff' };
+    const RING_C = 2 * Math.PI * 33;
+    const NODES = {
+      zen: { idx: 'NODE 01 · ZENBOOK', name: 'Zenbook', model: 'Linux Node', addr: 'localhost', facts: ['System disk', 'Temperature', 'Battery', 'Uptime'] },
+      mac: { idx: 'NODE 02 · MAC MINI', name: 'Mac mini', model: 'macOS Node', addr: 'localhost', facts: ['Startup disk', 'Load avg', 'Swap', 'Uptime'] }
+    };
+
+    const $ = id => document.getElementById(id);
+    const txt = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+    const clamp = v => Math.max(0, Math.min(100, Number(v) || 0));
+    const isNum = v => v !== null && v !== undefined && v !== '' && !isNaN(Number(v));
+    const fmt = (v, f) => isNum(v) ? f(Number(v)) : '—';
+    const gb = mb => (Number(mb) / 1024).toFixed(1);
+    const lerp = (a, b, k) => a + (b - a) * k;
+    const push = (arr, v, n) => { arr.push(v); if (arr.length > n) arr.shift(); };
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const hhmmss = d => d.toLocaleTimeString('en-GB', { hour12: false });
+
+    const mk = () => ({
+      status: 'connecting', ok: 0, err: '', latency: null, checks: 0, raw: null,
+      tCpu: 0, tRam: 0, cpu: 0, ram: 0, hist: [], dHist: [], rhist: [], dRhist: [],
+      rx: 0, tx: 0, dRx: 0, dTx: 0, nrx: [], ntx: [], procs: []
+    });
+    const state = { zen: mk(), mac: mk() };
+    const isOn = p => state[p].status === 'online';
+    const isStale = p => isOn(p) && Date.now() - state[p].ok > CFG.POLL_MS * 3;
+
+    /* ---------- markup ---------- */
+    function gauge(p, k, label) {
+      return `<div class="gauge" id="${p}-${k}-box">
+    <svg class="ring" viewBox="0 0 86 86" aria-hidden="true">
+      <circle class="trk" cx="43" cy="43" r="33"/>
+      <circle class="val" id="${p}-${k}-ring" cx="43" cy="43" r="33" transform="rotate(-90 43 43)"/>
+    </svg>
+    <div style="min-width:0"><div class="tag">${label}</div>
+      <div class="gval" id="${p}-${k}">—</div>
+      <div class="gdet" id="${p}-${k}-detail">—</div></div></div>`;
+    }
+    function buildNode(p) {
+      const n = NODES[p];
+      $(p).innerHTML = `
+    ${p === 'zen' ? '<span class="edge-tag">NODE / 01</span>' : ''}<div class="tick-strip"></div>
+    <div class="head">
+      <div style="min-width:0">
+        <div class="idx">${n.idx}</div>
+        <div class="name">${n.name}</div>
+        <div class="model" id="${p}-model">${n.model}</div>
+      </div>
+      <div class="holo">
+        <canvas class="orb" id="${p}-orb" aria-hidden="true"></canvas>
+        <div class="status"><i id="${p}-dot"></i><span id="${p}-status">CONNECTING</span></div>
+      </div>
+    </div>
+    <div class="gauges">${gauge(p, 'cpu', 'Processor')}${gauge(p, 'ram', 'Memory')}</div>
+    <div class="graph">
+      <div class="graph-h"><span>CPU <b style="color:var(--node)">━</b> · MEM <b style="color:${p === 'zen' ? '#ffd9bf' : '#9e9e9e'}">━</b></span><b id="${p}-cur">—</b></div>
+      <canvas id="${p}-graph" role="img" aria-label="${n.name} CPU and Memory history"></canvas>
+    </div>
+    <div class="facts">${n.facts.map((f, i) =>
+        `<div class="fact"><div class="fact-l">${f}</div><div class="fact-v" id="${p}-f${i}">—</div></div>`).join('')}</div>
+    <div class="procs" id="${p}-procs"></div>
+    <div class="foot"><span id="${p}-addr">${n.addr}</span><span>UPDATED <b id="${p}-upd">—</b></span></div>`;
+    }
+
+    /* ---------- 3D + canvas helpers ---------- */
+    function proj(x, y, z, rx, ry, cx, cy, f) {
+      const cY = Math.cos(ry), sY = Math.sin(ry);
+      const x1 = x * cY + z * sY, z1 = -x * sY + z * cY;
+      const cX = Math.cos(rx), sX = Math.sin(rx);
+      const y2 = y * cX - z1 * sX, z2 = y * sX + z1 * cX;
+      const s = f / (f + z2);
+      return { x: cx + x1 * s, y: cy + y2 * s, z: z2, s };
+    }
+    function sizeCanvas(c) {
+      if (!c || !c.isConnected) return null;
+      const r = c.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return null;
+      const dpr = 1;
+      const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      return { ctx: c.getContext('2d'), w, h, dpr };
+    }
+    function smooth(ctx, pts) {
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+        ctx.bezierCurveTo(p1.x + (p2.x - p0.x) / 6, p1.y + (p2.y - p0.y) / 6, p2.x - (p3.x - p1.x) / 6, p2.y - (p3.y - p1.y) / 6, p2.x, p2.y);
+      }
+    }
+
+    /* ---------- 3D per-node orb ---------- */
+    const ORB_NODES = Array.from({ length: 8 }, (_, i) => ({ a: i / 8 * Math.PI * 2, r: i % 2 ? .62 : .9, z0: Math.sin(i * 1.7) * .3 }));
+    function drawOrb(c, t, load, on, p) {
+      const S = sizeCanvas(c); if (!S) return;
+      const { ctx, w, h, dpr } = S;
+      ctx.clearRect(0, 0, w, h);
+      const cx = w / 2, cy = h / 2, R = w * .36, f = w * 1.5;
+      const spin = on ? .25 + load / 100 * 1.2 : .05;
+      const ry = t * spin, rx = .5;
+      const [r, g, b] = RGB[p] || ORANGE;
+      ctx.lineWidth = dpr;
+      [-.55, 0, .55].forEach(lat => {
+        const rl = R * Math.sqrt(1 - lat * lat), yv = R * lat;
+        ctx.beginPath();
+        for (let s = 0; s <= 28; s++) {
+          const u = s / 28 * Math.PI * 2;
+          const pt = proj(rl * Math.cos(u), yv, rl * Math.sin(u), rx, ry, cx, cy, f);
+          s ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y);
+        }
+        ctx.strokeStyle = `rgba(${r},${g},${b},.35)`; ctx.stroke();
+      });
+      for (let m = 0; m < 3; m++) {
+        const ang = m / 3 * Math.PI;
+        ctx.beginPath();
+        for (let s = 0; s <= 28; s++) {
+          const u = s / 28 * Math.PI * 2;
+          const pt = proj(R * Math.cos(u) * Math.sin(ang), R * Math.sin(u), R * Math.cos(u) * Math.cos(ang), rx, ry, cx, cy, f);
+          s ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y);
+        }
+        ctx.strokeStyle = `rgba(${r},${g},${b},.22)`; ctx.stroke();
+      }
+      const pts = ORB_NODES.map(n => proj(R * n.r * Math.cos(n.a + t * .4), R * n.z0, R * n.r * Math.sin(n.a + t * .4), rx, ry, cx, cy, f))
+        .sort((a, b) => a.z - b.z);
+      pts.forEach(pt => {
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(pt.x, pt.y);
+        ctx.strokeStyle = `rgba(${r},${g},${b},${(.08 + .14 * pt.s).toFixed(3)})`; ctx.stroke();
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, Math.max(1, 2 * pt.s * dpr), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${r},${g},${b},${(.4 + .5 * pt.s).toFixed(3)})`; ctx.fill();
+      });
+      const core = (on ? 6 + load / 100 * 6 : 4) * dpr;
+      const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, core * 3.4);
+      glow.addColorStop(0, `rgba(${r},${g},${b},.95)`); glow.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, core * 3.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = on ? '#000' : `rgba(${r},${g},${b},.4)`;
+      ctx.beginPath(); ctx.arc(cx, cy, core * .55, 0, Math.PI * 2); ctx.fill();
+    }
+
+    /* ---------- node dual shaded-area graph (CPU + MEM, right-anchored scroll) ---------- */
+    function drawGraph(p) {
+      const S = sizeCanvas($(p + '-graph')); if (!S) return;
+      const { ctx, w, h, dpr } = S;
+      ctx.clearRect(0, 0, w, h);
+      const [r, g, b] = RGB[p] || ORANGE, hex = HEX[p] || '#d94e00';
+      const memHex = p === 'zen' ? '#ffd9bf' : '#9e9e9e';
+      const memFill = p === 'zen' ? 'rgba(255,217,191,.14)' : 'rgba(158,158,158,.14)';
+      ctx.strokeStyle = `rgba(${r},${g},${b},.12)`; ctx.lineWidth = dpr;
+      for (let i = 1; i < 4; i++) { const y = Math.round(h * i / 4) + .5; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+      const d = state[p].dHist, rd = state[p].dRhist;
+      if (d.length < 2) return;
+
+      const padL = 6 * dpr, padR = 8 * dpr, padT = 18 * dpr, padB = 6 * dpr;
+      const step = (w - padL - padR) / (CFG.HIST - 1);
+      const xOf = i => w - padR - (d.length - 1 - i) * step;
+      const makeY = (arr, minSpan) => {
+        let lo = Math.min(...arr), hi = Math.max(...arr);
+        const span = Math.max(minSpan, hi - lo);
+        const mid = (hi + lo) * 0.5;
+        lo = Math.max(0, mid - span * 0.62);
+        hi = Math.min(100, mid + span * 0.62);
+        const range = Math.max(minSpan * 0.8, hi - lo);
+        return { lo, hi, y: v => h - padB - ((clamp(v) - lo) / range) * (h - padT - padB) };
+      };
+      const cpuScale = makeY(d, 10);
+      const memScale = rd.length >= 2 ? makeY(rd, 1.2) : cpuScale;
+
+      // 1. MEM shaded area + solid line (independent scale so small RAM shifts are visible)
+      if (rd.length >= 2) {
+        const rpts = rd.map((v, i) => ({ x: xOf(i), y: memScale.y(v) }));
+        ctx.beginPath(); smooth(ctx, rpts);
+        ctx.lineTo(rpts[rpts.length - 1].x, h); ctx.lineTo(rpts[0].x, h); ctx.closePath();
+        ctx.fillStyle = memFill; ctx.fill();
+
+        ctx.beginPath(); smooth(ctx, rpts);
+        ctx.strokeStyle = memHex; ctx.lineWidth = 1.6 * dpr; ctx.lineJoin = 'round';
+        ctx.stroke();
+        const rlast = rpts[rpts.length - 1];
+        ctx.beginPath(); ctx.arc(rlast.x, rlast.y, 2.8 * dpr, 0, Math.PI * 2);
+        ctx.fillStyle = '#000'; ctx.fill();
+        ctx.strokeStyle = memHex; ctx.lineWidth = 1.5 * dpr; ctx.stroke();
+      }
+
+      // 2. CPU shaded area + bold solid line
+      const pts = d.map((v, i) => ({ x: xOf(i), y: cpuScale.y(v) }));
+      const grad = ctx.createLinearGradient(0, padT, 0, h);
+      grad.addColorStop(0, `rgba(${r},${g},${b},.38)`); grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      ctx.beginPath(); smooth(ctx, pts);
+      ctx.lineTo(pts[pts.length - 1].x, h); ctx.lineTo(pts[0].x, h); ctx.closePath();
+      ctx.fillStyle = grad; ctx.fill();
+
+      ctx.beginPath(); smooth(ctx, pts);
+      ctx.strokeStyle = hex; ctx.lineWidth = 2.2 * dpr; ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      const last = pts[pts.length - 1];
+      ctx.beginPath(); ctx.arc(last.x, last.y, 3.2 * dpr, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+
+      ctx.font = `${8 * dpr}px ui-monospace, monospace`;
+      ctx.fillStyle = 'rgba(255,255,255,.45)';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+      ctx.fillText(Math.round(cpuScale.lo) + '%', padL, h - 2 * dpr);
+      ctx.textBaseline = 'top';
+      ctx.fillText(Math.round(cpuScale.hi) + '%', padL, padT);
+    }
+
+    /* ---------- 3D load terrain ---------- */
+    function drawTrend(c, t) {
+      const S = sizeCanvas(c); if (!S) return;
+      const { ctx, w, h, dpr } = S;
+      ctx.clearRect(0, 0, w, h);
+      const has = state.zen.dHist.length >= 2 || state.mac.dHist.length >= 2;
+      $('trend-na').style.display = has ? 'none' : 'flex';
+      if (!has) return;
+
+      const sc = Math.min(w / 320, h / 150);
+      const rx = .52, ry = -.36 + Math.sin(t * .25) * .08;
+      const P = (x, y, z) => proj(x * sc, y * sc, z * sc, rx, ry, w * .52, h * .66, 520 * sc);
+      const FY = 28;
+      for (let i = -4; i <= 4; i++) {
+        const a = P(i * 32, FY, -46), b = P(i * 32, FY, 46);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+        ctx.strokeStyle = 'rgba(217,78,0,.18)'; ctx.lineWidth = dpr; ctx.stroke();
+      }
+      [-40, 0, 40].forEach(z => {
+        const a = P(-128, FY, z), b = P(128, FY, z);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+        ctx.strokeStyle = 'rgba(217,78,0,.22)'; ctx.lineWidth = dpr; ctx.stroke();
+      });
+
+      const ribbon = (data, z0, rgb, hex) => {
+        if (!data || data.length < 2) return;
+        const [r, g, b] = rgb, n = data.length, top = [], bot = [];
+        for (let i = 0; i < n; i++) {
+          const x = -126 + (252 * i / Math.max(1, n - 1));
+          const ht = clamp(data[i]) * .65;
+          top.push(P(x, FY - ht, z0));
+          bot.push(P(x, FY, z0));
+        }
+        ctx.beginPath();
+        top.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+        for (let i = n - 1; i >= 0; i--) ctx.lineTo(bot[i].x, bot[i].y);
+        ctx.closePath();
+        ctx.fillStyle = `rgba(${r},${g},${b},.22)`; ctx.fill();
+        for (let i = 0; i < n; i += 4) {
+          ctx.beginPath(); ctx.moveTo(bot[i].x, bot[i].y); ctx.lineTo(top[i].x, top[i].y);
+          ctx.strokeStyle = `rgba(${r},${g},${b},.3)`; ctx.lineWidth = dpr; ctx.stroke();
+        }
+        ctx.beginPath();
+        top.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+        ctx.strokeStyle = hex; ctx.lineWidth = 2 * dpr;
+        ctx.shadowColor = `rgba(${r},${g},${b},.7)`; ctx.shadowBlur = 6 * dpr; ctx.stroke(); ctx.shadowBlur = 0;
+        const last = top[top.length - 1];
+        ctx.beginPath(); ctx.arc(last.x, last.y, 3.2 * dpr, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+      };
+      ribbon(state.mac.dHist, -22, WHITE, '#ffffff');
+      ribbon(state.zen.dHist, 22, ORANGE, '#d94e00');
+    }
+
+    /* ---------- top processes + network ---------- */
+    function drawRank(c) {
+      const S = sizeCanvas(c); if (!S) return;
+      const { ctx, w, h, dpr } = S;
+      ctx.clearRect(0, 0, w, h);
+      const rows = [
+        ...state.zen.procs.map(p => ({ ...p, node: 'Z' })),
+        ...state.mac.procs.map(p => ({ ...p, node: 'M' }))
+      ].map(p => ({ name: p.name || 'process', cpu: parseFloat(p.cpu) || 0, node: p.node }))
+        .sort((a, b) => b.cpu - a.cpu).slice(0, 5);
+      if ($('rank-na')) $('rank-na').style.display = rows.length ? 'none' : 'flex';
+      if (!rows.length) return;
+
+      const L = 96 * dpr, R = 42 * dpr, rowH = (h - 8 * dpr) / rows.length;
+      const max = Math.max(10, ...rows.map(r => r.cpu));
+      ctx.font = `${9 * dpr}px ui-monospace, monospace`; ctx.textBaseline = 'middle';
+      rows.forEach((r, i) => {
+        const isZ = r.node === 'Z', y = 4 * dpr + rowH * i + rowH / 2;
+        const bw = Math.max(2 * dpr, (w - L - R) * (r.cpu / max));
+        ctx.fillStyle = isZ ? 'rgba(217,78,0,.12)' : 'rgba(255,255,255,.08)';
+        ctx.fillRect(L, y - rowH * .3, w - L - R, rowH * .6);
+        const g = ctx.createLinearGradient(L, 0, L + bw, 0);
+        g.addColorStop(0, isZ ? 'rgba(217,78,0,.4)' : 'rgba(255,255,255,.35)');
+        g.addColorStop(1, isZ ? '#d94e00' : '#ffffff');
+        ctx.fillStyle = g; ctx.fillRect(L, y - rowH * .3, bw, rowH * .6);
+        ctx.fillStyle = isZ ? '#d94e00' : '#ffffff'; ctx.textAlign = 'left';
+        ctx.fillText(r.node, 6 * dpr, y);
+        ctx.fillStyle = isZ ? '#ffd9bf' : '#f4f4f4';
+        ctx.fillText(r.name.slice(0, 11), 18 * dpr, y);
+        ctx.fillStyle = isZ ? '#ff8a3d' : '#ffffff'; ctx.textAlign = 'right';
+        ctx.fillText(r.cpu.toFixed(1) + '%', w - 6 * dpr, y);
+      });
+    }
+
+    function drawNet(c) {
+      const S = sizeCanvas(c); if (!S) return;
+      const { ctx, w, h, dpr } = S;
+      ctx.clearRect(0, 0, w, h);
+      const z = state.zen;
+      if ($('net-na')) $('net-na').style.display = z.nrx.length ? 'none' : 'flex';
+      if (!z.nrx.length) { txt('net-peak', 'PEAK —'); return; }
+      const L = 8 * dpr, R = 8 * dpr, T = 8 * dpr, B = 14 * dpr;
+      const pw = w - L - R, ph = h - T - B;
+      const peak = Math.max(40, ...z.nrx, ...z.ntx, 1) * 1.15;
+      for (let i = 1; i <= 3; i++) {
+        const y = T + ph * (1 - i / 3);
+        ctx.strokeStyle = 'rgba(217,78,0,.14)'; ctx.lineWidth = dpr;
+        ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + pw, y); ctx.stroke();
+      }
+      const n = CFG.NET_HIST, slot = pw / n, bw = slot * .36;
+      for (let i = 0; i < z.nrx.length; i++) {
+        const x = L + (n - z.nrx.length + i) * slot + slot * .1;
+        const hr = ph * (z.nrx[i] / peak), ht = ph * (z.ntx[i] / peak);
+        const gr = ctx.createLinearGradient(0, T + ph - hr, 0, T + ph);
+        gr.addColorStop(0, '#ff8a3d'); gr.addColorStop(1, 'rgba(217,78,0,.55)');
+        ctx.fillStyle = gr; ctx.fillRect(x, T + ph - hr, bw, hr);
+        ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.fillRect(x + bw + dpr, T + ph - ht, bw, ht);
+      }
+      txt('net-peak', 'PEAK ' + Math.round(Math.max(0, ...z.nrx, ...z.ntx)) + ' KB/S');
+    }
+
+    /* ---------- concentric load rings (drawer) ---------- */
+    function drawRings(c, t) {
+      const S = sizeCanvas(c); if (!S) return;
+      const { ctx, w, h, dpr } = S;
+      ctx.clearRect(0, 0, w, h);
+      const cx = w / 2, cy = h / 2, R0 = Math.min(w, h) * .35;
+      const step = Math.max(6 * dpr, R0 * .22);
+      const rings = [
+        { v: state.zen.cpu, r: R0, color: '#d94e00', trk: 'rgba(217,78,0,.22)', glow: 'rgba(217,78,0,.85)', dash: null, label: 'ZEN CPU' },
+        { v: state.mac.cpu, r: R0 - step, color: '#ffffff', trk: 'rgba(255,255,255,.18)', glow: 'rgba(255,255,255,.65)', dash: null, label: 'MAC CPU' },
+        { v: state.zen.ram, r: R0 - step * 2, color: '#ff8a3d', trk: 'rgba(217,78,0,.15)', glow: null, dash: [5 * dpr, 3 * dpr], label: 'ZEN RAM' },
+        { v: state.mac.ram, r: R0 - step * 3, color: '#b9b2ac', trk: 'rgba(255,255,255,.12)', glow: null, dash: [5 * dpr, 3 * dpr], label: 'MAC RAM' }
+      ];
+      for (let i = 0; i < 60; i++) {
+        const a = i / 60 * Math.PI * 2 + t * .05, major = i % 5 === 0;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * (R0 + 4 * dpr), cy + Math.sin(a) * (R0 + 4 * dpr));
+        ctx.lineTo(cx + Math.cos(a) * (R0 + (major ? 8 : 5) * dpr), cy + Math.sin(a) * (R0 + (major ? 8 : 5) * dpr));
+        ctx.strokeStyle = major ? 'rgba(217,78,0,.6)' : 'rgba(217,78,0,.25)';
+        ctx.lineWidth = dpr; ctx.stroke();
+      }
+      const lw = Math.max(4 * dpr, step * .52);
+      rings.forEach(rg => {
+        if (rg.r <= lw) return;
+        ctx.save();
+        if (rg.dash) ctx.setLineDash(rg.dash);
+        ctx.beginPath(); ctx.arc(cx, cy, rg.r, 0, Math.PI * 2);
+        ctx.strokeStyle = rg.trk; ctx.lineWidth = lw; ctx.stroke();
+        const end = -Math.PI / 2 + Math.max(0.03, clamp(rg.v) / 100) * Math.PI * 2;
+        ctx.beginPath(); ctx.arc(cx, cy, rg.r, -Math.PI / 2, end);
+        ctx.strokeStyle = rg.color; ctx.lineWidth = lw;
+        ctx.stroke();
+        ctx.restore();
+        ctx.beginPath(); ctx.arc(cx + Math.cos(end) * rg.r, cy + Math.sin(end) * rg.r, 2.5 * dpr, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff'; ctx.fill();
+      });
+      const avg = (state.zen.cpu + state.mac.cpu + state.zen.ram + state.mac.ram) / 4;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fff'; ctx.font = `900 ${Math.max(10, Math.round(R0 * .24))}px Arial Black, sans-serif`;
+      ctx.fillText(avg.toFixed(0) + '%', cx, cy - 3 * dpr);
+      ctx.fillStyle = '#b9b2ac'; ctx.font = `800 ${Math.max(7, Math.round(7.5 * dpr))}px ui-monospace, monospace`;
+      ctx.fillText('AVG', cx, cy + Math.max(9 * dpr, R0 * .14));
+
+      const corners = [
+        { x: 6 * dpr, y: 7 * dpr, align: 'left', rg: rings[0], tag: '━' },
+        { x: w - 6 * dpr, y: 7 * dpr, align: 'right', rg: rings[1], tag: '━' },
+        { x: 6 * dpr, y: h - 7 * dpr, align: 'left', rg: rings[2], tag: '╍' },
+        { x: w - 6 * dpr, y: h - 7 * dpr, align: 'right', rg: rings[3], tag: '╍' }
+      ];
+      ctx.font = `800 ${Math.round(8.5 * dpr)}px ui-monospace, monospace`;
+      corners.forEach(k => {
+        ctx.textAlign = k.align;
+        ctx.textBaseline = k.y < cy ? 'top' : 'bottom';
+        ctx.fillStyle = k.rg.color;
+        ctx.fillText(`${k.tag} ${k.rg.label} ${k.rg.v.toFixed(0)}%`, k.x, k.y);
+      });
+    }
+
+    /* ---------- 3D isometric link map ---------- */
+    function ringPoly(P, x0, y, z0, r, n) {
+      const pts = [];
+      for (let i = 0; i <= n; i++) { const u = i / n * Math.PI * 2; pts.push(P(x0 + r * Math.cos(u), y, z0 + r * Math.sin(u))); }
+      return pts;
+    }
+    function strokePoly(ctx, pts) {
+      ctx.beginPath();
+      pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+    }
+    function drawBox(ctx, x, y, z, sx, sy, sz, P, dpr, glow, rgb) {
+      const [r, g, b] = rgb || ORANGE, V = [];
+      for (let i = 0; i < 8; i++) V.push(P(x + (i & 4 ? sx : -sx), y + (i & 2 ? sy : -sy), z + (i & 1 ? sz : -sz)));
+      const faces = [[0, 1, 5, 4, 1], [2, 3, 7, 6, 0], [0, 1, 3, 2, 0], [4, 5, 7, 6, 0], [0, 2, 6, 4, 0], [1, 3, 7, 5, 0]]
+        .map(f => ({ idx: f.slice(0, 4), top: f[4] === 1, z: f.slice(0, 4).reduce((a, i) => a + V[i].z, 0) / 4 }))
+        .sort((a, b) => b.z - a.z);
+      faces.forEach(fc => {
+        ctx.beginPath();
+        fc.idx.forEach((i, j) => j ? ctx.lineTo(V[i].x, V[i].y) : ctx.moveTo(V[i].x, V[i].y));
+        ctx.closePath();
+        ctx.fillStyle = fc.top ? `rgba(${r},${g},${b},${(.18 + glow * .28).toFixed(3)})` : 'rgba(14,12,10,.92)';
+        ctx.fill();
+        ctx.strokeStyle = fc.top ? `rgba(${r},${g},${b},1)` : `rgba(${r},${g},${b},.65)`;
+        ctx.lineWidth = (fc.top ? 2.0 : 1.2) * dpr; ctx.stroke();
+      });
+    }
+    function drawIso(c, t) {
+      const S = sizeCanvas(c); if (!S) return;
+      const { ctx, w, h, dpr } = S;
+      ctx.clearRect(0, 0, w, h);
+      const sc = Math.min(w / 260, h / 210);
+      const rx = .62, ry = .55 + Math.sin(t * .22) * .12;
+      const P = (x, y, z) => proj(x * sc, y * sc, z * sc, rx, ry, w / 2, h * .66, 560 * sc);
+      const FY = 26;
+      const ln = (a, b, al) => {
+        const p = P(a[0], a[1], a[2]), q = P(b[0], b[1], b[2]);
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y);
+        ctx.strokeStyle = `rgba(217,78,0,${al})`; ctx.lineWidth = dpr; ctx.stroke();
+      };
+      for (let i = -3; i <= 3; i++) { ln([i * 36, FY, -108], [i * 36, FY, 108], .24); ln([-108, FY, i * 36], [108, FY, i * 36], .24); }
+
+      const nodes = [
+        { key: 'zen', name: 'ZENBOOK', x: -68, z: 18, hs: 25, dev: 16, on: isOn('zen'), rgb: ORANGE, hex: '#d94e00' },
+        { key: 'mac', name: 'MAC MINI', x: 68, z: 0, hs: 25, dev: 18, on: isOn('mac'), rgb: WHITE, hex: '#ffffff' },
+        { key: 'rtr', name: 'ROUTER', x: 0, z: -50, hs: 18, dev: 10, on: true, rgb: ORANGE, hex: '#ff8a3d' }
+      ];
+      const topOf = n => [n.x, FY - 36, n.z];
+      [...nodes].sort((a, b) => P(b.x, FY, b.z).z - P(a.x, FY, a.z).z).forEach(n => {
+        const [nr, ng, nb] = n.rgb;
+        drawBox(ctx, n.x, FY - 7, n.z, n.hs, 7, n.hs, P, dpr, n.on ? .35 : 0, n.rgb);
+        drawBox(ctx, n.x, FY - 14 - n.dev * .6, n.z, n.hs * .55, n.dev * .6, n.hs * .55, P, dpr, n.on ? .5 + .2 * Math.sin(t * 3) : 0, n.rgb);
+        if (n.on) for (let r = 0; r < 2; r++) {
+          const ph = (t * .7 + r * .5) % 1;
+          strokePoly(ctx, ringPoly(P, n.x, FY - 14, n.z, 8 + ph * 34, 28));
+          ctx.strokeStyle = `rgba(${nr},${ng},${nb},${(.5 * (1 - ph)).toFixed(3)})`; ctx.lineWidth = dpr; ctx.stroke();
+        }
+      });
+      [[nodes[0], nodes[2], 22], [nodes[2], nodes[1], 22], [nodes[0], nodes[1], 46]].forEach(([a, b, lift], ai) => {
+        const A = topOf(a), B = topOf(b);
+        const at = u => P(A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u - lift * 4 * u * (1 - u), A[2] + (B[2] - A[2]) * u);
+        const pts = []; for (let i = 0; i <= 16; i++) pts.push(at(i / 16));
+        strokePoly(ctx, pts); ctx.strokeStyle = 'rgba(255,138,61,.82)'; ctx.lineWidth = 1.8 * dpr; ctx.stroke();
+        for (let q = 0; q < 2; q++) {
+          const pk = at((t * .3 + ai * .3 + q * .5) % 1);
+          ctx.beginPath(); ctx.arc(pk.x, pk.y, 3 * dpr, 0, 6.283);
+          ctx.fillStyle = '#ffffff'; ctx.fill();
+        }
+      });
+      nodes.forEach(n => {
+        const [nr, ng, nb] = n.rgb;
+        const A = P(n.x, FY - 64, n.z), base = P(n.x, FY - 36, n.z);
+        const isR = n.key === 'rtr', cw = (isR ? 64 : 84) * dpr, ch = (isR ? 24 : 40) * dpr;
+        const x = Math.min(w - cw - 6 * dpr, Math.max(6 * dpr, A.x - cw / 2)), y = Math.max(6 * dpr, A.y - ch);
+        ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(A.x, A.y);
+        ctx.strokeStyle = `rgba(${nr},${ng},${nb},.78)`; ctx.lineWidth = 1.2 * dpr; ctx.stroke();
+        ctx.fillStyle = 'rgba(0,0,0,.92)'; ctx.fillRect(x, y, cw, ch);
+        ctx.strokeStyle = n.on ? `rgba(${nr},${ng},${nb},.95)` : 'rgba(140,110,90,.75)'; ctx.lineWidth = 1.2 * dpr; ctx.strokeRect(x, y, cw, ch);
+        ctx.fillStyle = n.on ? n.hex : '#665548'; ctx.fillRect(x, y, 3.5 * dpr, ch);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.font = `800 ${8 * dpr}px ui-monospace, monospace`;
+        ctx.fillStyle = n.on ? n.hex : '#b9b2ac';
+        ctx.fillText(n.name, x + 8 * dpr, y + 4 * dpr);
+        if (isR) { ctx.fillStyle = '#b9b2ac'; ctx.fillText('LAN · 2 HOPS', x + 8 * dpr, y + 14 * dpr); return; }
+        const st = state[n.key];
+        ctx.font = `900 ${14 * dpr}px Arial Black, sans-serif`;
+        ctx.fillStyle = '#fff'; ctx.fillText(n.on ? st.cpu.toFixed(0) + '%' : 'OFF', x + 8 * dpr, y + 16 * dpr);
+        const d = st.dHist.slice(-30);
+        if (d.length > 1) {
+          const sx0 = x + cw * .5, sw = cw * .45, sy0 = y + ch - 7 * dpr, sh = ch * .52;
+          ctx.beginPath();
+          d.forEach((v, i) => { const px = sx0 + sw * i / (d.length - 1), py = sy0 - sh * clamp(v) / 100; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+          ctx.strokeStyle = n.hex; ctx.lineWidth = 1.4 * dpr; ctx.stroke();
+        }
+      });
+    }
+
+    /* ---------- state + polling ---------- */
+    function setRing(id, pct) {
+      const el = $(id); if (!el) return;
+      el.style.strokeDasharray = RING_C;
+      el.style.strokeDashoffset = RING_C * (1 - clamp(pct) / 100);
+    }
+    function renderProcs(p, list) {
+      state[p].procs = list || [];
+      const root = $(p + '-procs'); if (!root) return;
+      root.replaceChildren();
+      (list || []).slice(0, 4).forEach(it => {
+        const card = document.createElement('div'); card.className = 'proc';
+        const n = document.createElement('div'); n.className = 'proc-n'; n.textContent = it.name || 'process';
+        const m = document.createElement('div'); m.className = 'proc-m'; m.textContent = `CPU ${it.cpu || 0}% · MEM ${it.mem || 0}%`;
+        card.append(n, m); root.append(card);
+      });
+    }
+    function setFacts(p, vals) { vals.forEach((v, i) => txt(`${p}-f${i}`, v)); }
+
+    function ingest(p, d) {
+      lastDataAt = performance.now();
+      const s = state[p];
+      s.status = 'online'; s.ok = Date.now(); s.err = ''; s.raw = d; s.checks++;
+      const cpu = clamp(d.cpu_pct), ram = clamp(d.ram_pct);
+      s.tCpu = cpu; s.tRam = ram;
+      if (!s.hist.length) {
+        s.hist = [cpu]; s.dHist = [cpu];
+        s.rhist = [ram]; s.dRhist = [ram];
+      } else {
+        push(s.hist, cpu, CFG.HIST); push(s.rhist, ram, CFG.HIST);
+        push(s.dHist, s.dHist.at(-1) ?? cpu, CFG.HIST);
+        push(s.dRhist, s.dRhist.at(-1) ?? ram, CFG.HIST);
+      }
+      const threads = d.cpu_cores || (d.cores ? d.cores.length : null);
+      txt(p + '-cpu-detail', threads ? `${threads} threads` : '—');
+      txt(p + '-ram-detail', (isNum(d.ram_used_mb) && isNum(d.ram_total_mb)) ? `${gb(d.ram_used_mb)} / ${gb(d.ram_total_mb)} GB` : '—');
+      txt(p + '-upd', hhmmss(new Date()));
+      renderProcs(p, d.procs);
+
+      if (p === 'zen') {
+        setFacts('zen', [
+          d.disk ? `${d.disk.used_gb}/${d.disk.total_gb} GB · ${d.disk.pct}%` : '—',
+          fmt(d.temp, v => `${v}°C`),
+          d.battery ? `${d.battery.capacity}% · ${d.battery.ac_online ? 'AC' : 'BATT'}` : '—',
+          d.uptime || '—'
+        ]);
+        txt('zen-model', `${d.model || NODES.zen.model}${d.cpu_model ? ' · ' + d.cpu_model : ''}`);
+        txt('zen-addr', d.ip || NODES.zen.addr);
+        if (d.net) {
+          s.rx = Number(d.net.rx_kbps) || 0; s.tx = Number(d.net.tx_kbps) || 0;
+          push(s.nrx, s.rx, CFG.NET_HIST); push(s.ntx, s.tx, CFG.NET_HIST);
+        }
+        if (Array.isArray(d.logs) && d.logs.length) {
+          const feed = $('zen-logs');
+          if (feed) {
+            feed.replaceChildren();
+            d.logs.slice(-2).forEach((line, i) => {
+              const row = document.createElement('div');
+              row.className = 'line' + (/error|fail|warn|crit/i.test(line) ? ' err' : '');
+              row.style.animationDelay = (i * .06) + 's';
+              row.textContent = line; feed.append(row);
+            });
+          }
+        }
+      } else {
+        setFacts('mac', [
+          d.disk ? `${d.disk.used_gb}/${d.disk.total_gb} GB · ${d.disk.pct}%` : '—',
+          d.load ? `${d.load.l1} · ${d.load.l5} · ${d.load.l15}` : '—',
+          d.swap_total_mb ? `${d.swap_used_mb}/${d.swap_total_mb} MB` : 'N/A',
+          d.uptime || '—'
+        ]);
+        txt('mac-model', `${d.cpu_model || NODES.mac.model}${d.cpu_cores ? ' · ' + d.cpu_cores + ' threads' : ''}`);
+        txt('mac-addr', d.hostname || NODES.mac.addr);
+      }
+    }
+
+    async function poll(url, p) {
+      const t0 = performance.now(), ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), CFG.TIMEOUT_MS);
+      try {
+        const r = await fetch(url, { cache: 'no-store', signal: ac.signal });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const d = await r.json();
+        state[p].latency = performance.now() - t0;
+        ingest(p, d);
+      } catch (e) {
+        state[p].status = 'offline';
+        state[p].err = e && e.message ? e.message : 'unreachable';
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    let sliderBusy = false;
+    function setBright(v) {
+      const s = $('bright'); s.value = v;
+      s.style.setProperty('--p', v + '%');
+      txt('bright-val', v + '%');
+    }
+    async function pollControls() {
+      if (sliderBusy) return;
+      try {
+        const d = await (await fetch(CFG.CTRL_URL, { cache: 'no-store' })).json();
+        if (d.brightness_pct != null) setBright(d.brightness_pct);
+        const aw = $('awake-ind');
+        if (aw && typeof d.awake === 'boolean') {
+          aw.textContent = d.awake ? 'ON' : 'OFF';
+          aw.style.color = d.awake ? '#ff8a3d' : '#b9b2ac';
+        }
+      } catch (e) { }
+    }
+    $('bright').addEventListener('input', e => { sliderBusy = true; setBright(e.target.value); });
+    $('bright').addEventListener('change', async e => {
+      try {
+        const r = await fetch(CFG.SET_URL + encodeURIComponent(e.target.value));
+        const d = await r.json();
+        if (!r.ok || !d.ok) throw new Error();
+      } catch (err) { txt('bright-val', 'ERR'); }
+      finally { sliderBusy = false; }
+    });
+
+    /* ---------- sync red Eye with live telemetry ---------- */
+    let lastEyeState = '';
+    function syncEye(fleet, onlineCount) {
+      const frame = $('eye-frame');
+      if (!frame || !frame.contentWindow) return;
+      const eyeState = !onlineCount ? 'idle' : (fleet >= 70 ? 'thinking' : (fleet >= 35 ? 'speaking' : 'listening'));
+      if (eyeState !== lastEyeState) {
+        lastEyeState = eyeState;
+        txt('eye-state', eyeState.toUpperCase());
+      }
+      const level = onlineCount ? Math.min(1, Math.max(0.12, fleet / 100)) : 0;
+      try { frame.contentWindow.postMessage({ state: eyeState, level }, '*'); } catch (e) { }
+    }
+
+    /* ---------- drawer ---------- */
+    let drawerOpen = false, drawerTab = 'zen';
+    function openDrawer(tab) {
+      drawerTab = tab || 'zen'; drawerOpen = true;
+      $('drawer-bg').classList.add('open');
+      $('drawer').classList.add('open');
+      $('drawer').setAttribute('aria-hidden', 'false');
+      switchDrawer(drawerTab);
+    }
+    function closeDrawer() {
+      drawerOpen = false;
+      $('drawer-bg').classList.remove('open');
+      $('drawer').classList.remove('open');
+      $('drawer').setAttribute('aria-hidden', 'true');
+    }
+    function switchDrawer(tab) {
+      drawerTab = tab;
+      document.querySelectorAll('.dtab').forEach(b => b.classList.toggle('on', b.dataset.switch === tab));
+      renderDrawer();
+    }
+    function renderDrawer() {
+      const root = $('drawer-body'); if (!root) return;
+      if (drawerTab === 'charts') {
+        root.innerHTML = `<div class="d-cols">
+      <div class="dsec"><div class="dsec-title">// Concentric load rings (outer: CPU · inner: RAM)</div>
+        <div style="height:260px;position:relative"><canvas id="dringc" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
+      </div>
+      <div class="dsec"><div class="dsec-title">// Top processes · both nodes (Z = Zenbook · M = Mac mini)</div>
+        <div style="height:260px;position:relative"><canvas id="drankc" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
+      </div>
+    </div>`;
+        drawRings($('dringc'), performance.now() / 1000);
+        drawRank($('drankc'));
+        return;
+      }
+      if (drawerTab === 'logs') {
+        const logs = (state.zen.raw && state.zen.raw.logs) || [];
+        root.innerHTML = `<div class="dsec"><div class="dsec-title">// Zenbook journal (${logs.length} lines)</div><div class="dlist">${logs.length ? logs.slice().reverse().map(l => `<div class="dlog">${esc(l)}</div>`).join('') : '<div class="dlog">No logs available.</div>'
+          }</div></div>`;
+        return;
+      }
+      const d = state[drawerTab].raw;
+      if (!d) { root.innerHTML = '<div class="dsec"><div class="dsec-title">Node offline · waiting for telemetry</div></div>'; return; }
+      const isZen = drawerTab === 'zen';
+      const coresHtml = isZen && Array.isArray(d.cores) && d.cores.length
+        ? `<div class="dsec"><div class="dsec-title">// Per-core CPU</div><div class="cores">${d.cores.map(c =>
+          `<div class="core-row"><div class="core-top"><span>${esc(c.label)}</span><span>${c.pct}%</span></div><div class="core-bar"><div class="core-fill" style="width:${clamp(c.pct)}%"></div></div></div>`
+        ).join('')}</div></div>` : '';
+      const procsHtml = `<div class="dsec"><div class="dsec-title">// Top 10 processes</div><div class="dlist">${(d.procs || []).map((p, i) => `<div class="drow"><span>${i + 1}. ${esc(p.name)}</span><span>CPU ${p.cpu}% · MEM ${p.mem}%</span></div>`).join('')
+        }</div></div>`;
+      const loadStr = d.load ? `${d.load.l1} · ${d.load.l5} · ${d.load.l15}` : '—';
+      const swapStr = d.swap_total_mb ? `${d.swap_used_mb} / ${d.swap_total_mb} MB (${d.swap_pct || 0}%)` : 'N/A';
+      root.innerHTML = `
+    <div class="dsec"><div class="dsec-title">// ${isZen ? 'Zenbook' : 'Mac mini'} hardware &amp; load</div>
+      <div class="dgrid">
+        <div><small>HOST / IP</small>${esc(d.hostname || '—')} · ${esc(d.ip || NODES[drawerTab].addr)}</div>
+        <div><small>UPTIME</small>${esc(d.uptime || '—')}</div>
+        <div><small>LOAD AVG (1/5/15)</small>${esc(loadStr)}</div>
+        <div><small>SWAP</small>${esc(swapStr)}</div>
+        <div><small>DISK</small>${d.disk ? `${d.disk.used_gb} / ${d.disk.total_gb} GB (${d.disk.pct}%)` : '—'}</div>
+        <div><small>${isZen ? 'TEMP / BATTERY' : 'CORES'}</small>${isZen ? `${d.temp ?? '—'}°C · ${d.battery ? d.battery.capacity + '%' : '—'}` : (d.cpu_cores || '—') + ' threads'}</div>
+      </div>
+    </div>${coresHtml}${procsHtml}`;
+    }
+
+    document.addEventListener('click', e => {
+      const openBtn = e.target.closest('[data-open]');
+      if (openBtn) openDrawer(openBtn.dataset.open);
+      const swBtn = e.target.closest('[data-switch]');
+      if (swBtn) switchDrawer(swBtn.dataset.switch);
+      const actBtn = e.target.closest('[data-action="refresh"]');
+      if (actBtn) refresh();
+    });
+    $('drawer-bg').addEventListener('click', closeDrawer);
+    $('dclose').addEventListener('click', closeDrawer);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && drawerOpen) closeDrawer(); });
+
+    /* ---------- master loop ---------- */
+    let lastDraw = 0, last = performance.now(), eyeTick = 0, lastDataAt = performance.now(), pageActive = true, frameTimer = null;
+    const DRAW_EVERY = REDUCE ? 1000 : 100;
+    function frame(now) {
+      if (!pageActive) return;
+      if (document.hidden) { frameTimer = setTimeout(() => requestAnimationFrame(frame), 500); return; }
+      const dt = Math.min(now - last, 150); last = now;
+      lastDraw = now;
+      const k = REDUCE ? 1 : Math.min(1, dt / 220), t = now / 1000;
+
+      ['zen', 'mac'].forEach(p => {
+        const s = state[p], on = isOn(p), stale = isStale(p);
+        const card = $(p);
+        card.classList.toggle('offline', s.status === 'offline');
+        card.classList.toggle('stale', stale);
+        const dot = $(p + '-dot'); if (dot) dot.classList.toggle('up', on);
+        const stEl = $(p + '-status');
+        if (stEl) {
+          stEl.textContent = s.status === 'connecting' ? 'CONNECTING' : (on ? (stale ? 'STALE' : 'ONLINE') : 'OFFLINE');
+          stEl.parentElement.classList.toggle('bad', s.status === 'offline');
+        }
+
+        s.cpu = lerp(s.cpu, s.tCpu, k); s.ram = lerp(s.ram, s.tRam, k);
+        for (let i = 0; i < s.dHist.length; i++) s.dHist[i] = lerp(s.dHist[i], s.hist[i], k);
+        for (let i = 0; i < s.dRhist.length; i++) s.dRhist[i] = lerp(s.dRhist[i], s.rhist[i], k);
+        s.dRx = lerp(s.dRx, s.rx, k); s.dTx = lerp(s.dTx, s.tx, k);
+
+        txt(p + '-cpu', on ? s.cpu.toFixed(1) + '%' : '—');
+        txt(p + '-ram', on ? s.ram.toFixed(1) + '%' : '—');
+        txt(p + '-cur', on ? `C ${s.cpu.toFixed(0)}% · M ${s.ram.toFixed(0)}%` : '—');
+        setRing(p + '-cpu-ring', on ? s.cpu : 0);
+        setRing(p + '-ram-ring', on ? s.ram : 0);
+        $(p + '-cpu-box').classList.toggle('hot', on && s.cpu >= 85);
+        $(p + '-ram-box').classList.toggle('hot', on && s.ram >= 85);
+        txt('lat-' + p, s.latency != null ? Math.round(s.latency) + ' ms' : '—');
+        if (now - lastDataAt < 1200) drawGraph(p);
+        drawOrb($(p + '-orb'), t, s.cpu, on, p);
+      });
+
+      const online = ['zen', 'mac'].filter(isOn);
+      const fleet = online.length ? online.reduce((a, p) => a + state[p].cpu, 0) / online.length : 0;
+      txt('fleet', online.length ? fleet.toFixed(0) + '%' : '—');
+      txt('nodes', online.length + '/2');
+      txt('core-sub', online.length === 2 ? 'LINK ACTIVE' : (online.length ? 'PARTIAL LINK' : 'NO LINK'));
+      txt('sync-state', online.length ? 'LIVE · 2.5S' : 'NO LINK');
+      txt('lan-txt', online.length ? 'LAN · ACTIVE' : 'LAN · NO SIGNAL');
+      $('lan').classList.toggle('up', online.length > 0);
+      txt('samples', state.zen.hist.length);
+      txt('checks', state.zen.checks + state.mac.checks);
+      txt('zen-net', isOn('zen') ? `RX ${Math.round(state.zen.dRx)} / TX ${Math.round(state.zen.dTx)} KB/S` : 'RX — / TX — KB/S');
+
+      if (++eyeTick % 4 === 0) syncEye(fleet, online.length);
+      if (now - lastDataAt < 1200) {
+        if ($('rankc')) drawRank($('rankc'));
+        if ($('netc')) drawNet($('netc'));
+        if ($('ringc')) drawRings($('ringc'), t);
+      }
+      drawIso($('linkc'), t);
+      if (drawerOpen && drawerTab === 'charts') {
+        if ($('dringc')) drawRings($('dringc'), t);
+        if ($('drankc')) drawRank($('drankc'));
+      } else if (drawerOpen && eyeTick % 20 === 0) {
+        renderDrawer();
+      }
+      frameTimer = setTimeout(() => requestAnimationFrame(frame), DRAW_EVERY);
+    }
+
+    /* ---------- global tick toggle + clean page exit ---------- */
+    let dashTickCtx = null, dashTickBuf = null, dashTickOn = localStorage.getItem('ops_tick_muted') === '0' && localStorage.getItem('ops_dash_tick') === '1', dashTickEpoch = -1;
+    function syncDashTickBtn() {
+      const b = $('btn-dash-tick');
+      if (!b) return;
+      b.textContent = dashTickOn ? 'TICK ON' : 'TICK OFF';
+      b.style.background = dashTickOn ? '#fff' : '#000';
+      b.style.color = dashTickOn ? '#000' : '#fff';
+    }
+    function playDashTick() {
+      if (!dashTickOn || document.hidden) return;
+      const ep = Math.floor(Date.now() / 1000);
+      if (ep === dashTickEpoch) return;
+      dashTickEpoch = ep;
+      if (!dashTickCtx) {
+        const C = window.AudioContext || window.webkitAudioContext;
+        if (C) {
+          dashTickCtx = new C();
+          const len = Math.floor(dashTickCtx.sampleRate * 0.015);
+          dashTickBuf = dashTickCtx.createBuffer(1, len, dashTickCtx.sampleRate);
+          const ch = dashTickBuf.getChannelData(0);
+          for (let i = 0; i < len; i++) { const t = i / dashTickCtx.sampleRate; ch[i] = Math.sin(2 * Math.PI * 1450 * t) * Math.exp(-t * 280); }
+        }
+      }
+      if (dashTickCtx && dashTickCtx.state === 'suspended') dashTickCtx.resume().catch(() => {});
+      if (!dashTickCtx || dashTickCtx.state !== 'running' || !dashTickBuf) return;
+      const src = dashTickCtx.createBufferSource(), g = dashTickCtx.createGain();
+      src.buffer = dashTickBuf; g.gain.value = Math.max(0.05, Number(localStorage.getItem('ops_tick_vol') ?? 80) / 100);
+      src.connect(g); g.connect(dashTickCtx.destination); src.start();
+    }
+    $('btn-dash-tick').addEventListener('click', () => {
+      dashTickOn = !dashTickOn;
+      localStorage.setItem('ops_dash_tick', dashTickOn ? '1' : '0');
+      localStorage.setItem('ops_tick_muted', dashTickOn ? '0' : '1');
+      syncDashTickBtn();
+      if (dashTickOn) playDashTick();
+    });
+    syncDashTickBtn();
+
+    let kioskSeq = null;
+    async function checkKioskNav() {
+      try {
+        const d = await (await fetch('/kiosk/target', { cache: 'no-store' })).json();
+        if (kioskSeq === null) { kioskSeq = d.seq; return; }
+        if (d.seq !== kioskSeq && d.url && d.url !== '/') {
+          kioskSeq = d.seq;
+          window.location.href = d.url;
+        }
+      } catch (e) {}
+    }
+
+    function tick() { txt('clock', hhmmss(new Date())); playDashTick(); }
+    function refresh() { lastDataAt = performance.now(); return Promise.all([poll(CFG.ZEN_URL, 'zen'), poll(CFG.MAC_URL, 'mac'), pollControls(), checkKioskNav()]); }
+    async function boot() {
+      try {
+        const c = await (await fetch('/config.json', { cache: 'no-store' })).json();
+        if (c.zenbook_ip) NODES.zen.addr = c.zenbook_ip;
+        if (c.zenbook_model) NODES.zen.model = c.zenbook_model;
+        if (c.mac_ip) {
+          NODES.mac.addr = c.mac_ip;
+          CFG.MAC_URL = `http://${c.mac_ip}:${c.mac_port || 8001}/stats.json`;
+        }
+        if (c.mac_model) NODES.mac.model = c.mac_model;
+      } catch (e) {}
+      buildNode('zen');
+      buildNode('mac');
+      tick(); clockTimer = setInterval(tick, 1000);
+      pollControls();
+      refresh(); pollTimer = setInterval(refresh, CFG.POLL_MS);
+      requestAnimationFrame(frame);
+    }
+    let clockTimer, pollTimer;
+    boot();
+
+    function stopDashboardPage() {
+      pageActive = false;
+      clearTimeout(frameTimer);
+      clearInterval(clockTimer);
+      clearInterval(pollTimer);
+      if (dashTickCtx) { try { dashTickCtx.close(); } catch {} dashTickCtx = null; }
+    }
+    window.addEventListener('pagehide', stopDashboardPage);
+    window.addEventListener('beforeunload', stopDashboardPage);
+  </script>
+</body>
+
+</html>

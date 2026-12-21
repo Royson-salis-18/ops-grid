@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+/* eye.html - the standalone eye widget.
+
+   The hologram here is the SAME code that renders inside the control
+   HUD - rings, Mobius core, neural web, spectrum corona - lifted from
+   assets/hud.html rather than reimplemented, so the two always look
+   identical. What is dropped is everything that only made sense inside
+   the cockpit: the media EQ bars, the transcript, the mode pill.
+
+   NOTE: this is a copy, not a shared module. If the hologram in hud.html
+   changes, this file needs the same change. Extracting both into a
+   shared holo.js is the right fix and is listed in the wiki's open
+   threads - it was not done at the time because the HUD had just been
+   stabilised and refactoring its 700-line animation core in place
+   carried more risk than the duplication does. */
+:root {
+  --primary:#ff1e38; --secondary:#ff667a;
+  --glow:rgba(255,30,56,.75); --soft:rgba(255,30,56,.32); --dim:rgba(255,30,56,.14);
+  --spin:27s;
+}
+:root[data-theme="arc"]     { --primary:#22d3ee; --secondary:#67e8f9; --glow:rgba(34,211,238,.75); --soft:rgba(34,211,238,.32); --dim:rgba(34,211,238,.14); }
+:root[data-theme="violet"]  { --primary:#a855f7; --secondary:#c4b5fd; --glow:rgba(168,85,247,.75); --soft:rgba(168,85,247,.32); --dim:rgba(168,85,247,.14); }
+:root[data-theme="emerald"] { --primary:#22c55e; --secondary:#4ade80; --glow:rgba(34,197,94,.75); --soft:rgba(34,197,94,.32); --dim:rgba(34,197,94,.14); }
+:root[data-theme="gold"]    { --primary:#f5a524; --secondary:#fbbf24; --glow:rgba(245,165,36,.75); --soft:rgba(245,165,36,.32); --dim:rgba(245,165,36,.14); }
+
+html, body {
+  margin:0; padding:0; width:100%; height:100%;
+  background:transparent; overflow:hidden;
+  -webkit-user-select:none; user-select:none; cursor:pointer;
+}
+/* Same state-driven spin speeds the HUD uses. */
+#eye.state-idle, #eye.state-sleeping { --spin:27s; }
+#eye.state-listening { --spin:10.5s; }
+#eye.state-thinking  { --spin:4s; }
+#eye.state-speaking  { --spin:7.5s; }
+/* Idle pauses the CSS ring animation, exactly as the HUD does - this
+   widget sits on the desktop all day and a slow rotation still costs a
+   compositor repaint every frame. */
+#eye.state-idle .ring-outer, #eye.state-idle .ring-ticks,
+#eye.state-sleeping .ring-outer, #eye.state-sleeping .ring-ticks {
+  animation-play-state: paused;
+}
+
+/* The dark card. html/body stay fully transparent so the desktop shows
+   through OUTSIDE the radius - that's what makes the corners actually
+   look round rather than round-on-a-black-square. overflow:hidden clips
+   the hologram's glow to the same curve. Colours match the HUD's --bg
+   and --hairline so the two widgets read as one set. */
+#eye {
+  position:absolute; inset:0;
+  display:flex; align-items:center; justify-content:center;
+  background: #000000;
+  border: 1px solid rgba(255,30,56,.22);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: none;
+}
+.stage-wrap {
+  position:relative; width:94%; height:94%;
+  display:flex; align-items:center; justify-content:center;
+}
+
+/* Window controls. Hidden until you hover the widget so they never
+   compete with the eye itself, which is the whole point of this window.
+   They sit above the click-to-listen handler and stopPropagation, so
+   pressing one doesn't also start a voice turn or drag the window. */
+#eye-controls {
+  position:absolute; top:6px; right:7px; z-index:8;
+  display:flex; align-items:center; gap:4px;
+  opacity:0; transition:opacity .18s ease; pointer-events:auto;
+}
+#eye:hover #eye-controls { opacity:1; }
+.eye-btn {
+  height:17px; padding:0 7px; border-radius:999px;
+  display:inline-flex; align-items:center; justify-content:center;
+  border:1px solid var(--soft); background:rgba(8,8,8,.92);
+  color:var(--primary); cursor:pointer;
+  font-family:'JetBrains Mono', ui-monospace, monospace;
+  font-size:7px; font-weight:800; letter-spacing:1.1px;
+  transition:background .15s ease, color .15s ease;
+}
+.eye-btn:hover { background:var(--primary); color:#000000; }
+.eye-btn.unpinned { background:var(--primary); color:#000000; border-color:var(--primary); }
+/* While unpinned the controls stay visible without hovering, and the
+   card shows a dashed edge - otherwise "it's movable now" is invisible
+   and you're dragging a widget that looks identical to the fixed one. */
+#eye.unpinned #eye-controls { opacity:1; }
+#eye.unpinned { border-style:dashed; border-color:var(--primary); cursor:move; }
+:root[data-embedded="1"] #eye-controls, :root[data-embedded="1"] .resize-grip { display:none!important; }
+:root[data-embedded="1"] .ring-outer, :root[data-embedded="1"] .ring-ticks { animation:none!important; }
+.eye-btn svg { width:9px; height:9px; stroke:currentColor; fill:none; stroke-width:2.4; }
+
+/* Bottom-right resize corner, mirroring the HUD's grip. The GTK side
+   already listens here (RESIZE_GRIP in eye.py); this just makes it
+   visible so it's discoverable instead of an invisible hot corner. */
+#eye-grip {
+  position:absolute; right:3px; bottom:3px; width:14px; height:14px;
+  z-index:8; opacity:0; transition:opacity .18s ease; pointer-events:none;
+}
+#eye:hover #eye-grip { opacity:.55; }
+#eye-grip svg { width:14px; height:14px; fill:var(--primary); }
+
+#label {
+  position:absolute; left:0; right:0; bottom:5px; text-align:center;
+  font-family:'JetBrains Mono', ui-monospace, monospace;
+  font-size:8px; font-weight:700; letter-spacing:2.4px;
+  color:var(--primary); text-transform:uppercase;
+  text-shadow:0 0 8px var(--glow); opacity:.8; pointer-events:none; z-index:6;
+}
+
+.stage {
+  position:absolute; left:50%; top:50%;
+  width:262px; height:262px;
+  margin-left:-131px; margin-top:-131px;
+  transform-origin: center center;
+  transition: filter .3s ease;
+}
+.stage-wrap:hover .stage {
+  filter: drop-shadow(0 0 16px var(--glow));
+}
+
+.stage svg.rings { position:absolute; left:0; top:0; width:262px; height:262px; overflow:visible; pointer-events:none; }
+
+.ring-outer { animation: spin var(--spin) linear infinite; transform-origin:131px 131px; }
+.ring-mid   { animation: spin calc(var(--spin) * .5) linear reverse infinite; transform-origin:131px 131px; }
+.ring-ticks { animation: spin calc(var(--spin) * 1.7) linear infinite; transform-origin:131px 131px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.arc       { fill:none; stroke:var(--primary); stroke-linecap:round; }
+.arc.faint { stroke:var(--secondary); opacity:.6; }
+.hairline  { fill:none; stroke:rgba(255,45,70,.35); stroke-width:1.2; }
+.hairline.faint { stroke:rgba(255,45,70,.18); }
+.ring-dash { fill:none; stroke:var(--primary); stroke-width:1.4; stroke-dasharray:5 9; opacity:.65; }
+.tick      { stroke:var(--primary); stroke-width:1.2; opacity:.55; }
+.tick.major{ stroke-width:1.8; opacity:.95; stroke:var(--secondary); }
+
+.sweep {
+  position:absolute; left:13px; top:13px; width:236px; height:236px;
+  border-radius:50%; pointer-events:none;
+  background:conic-gradient(from 0deg, var(--soft) 0deg, transparent 55deg, transparent 360deg);
+  mask:radial-gradient(circle, transparent 30%, #000 32%, #000 92%, transparent 94%);
+  -webkit-mask:radial-gradient(circle, transparent 30%, #000 32%, #000 92%, transparent 94%);
+  animation: spin calc(var(--spin) * .4) linear infinite;
+  transform-origin: 50% 50%;
+  opacity:.65;
+}
+
+/* Single High-Performance 3D Hologram Canvas (Images 1, 2, 3) */
+#holo-canvas {
+  position:absolute; left:0; top:0; width:262px; height:262px;
+  pointer-events:none; z-index:3;
+}
+
+/* Radial audio visualizer corona */
+.spectrum { position:absolute; left:131px; top:131px; width:0; height:0; z-index:4; pointer-events:none; }
+.spectrum i {
+  position:absolute; display:block; width:2px; height:1px;
+  left:-1px; bottom:0; border-radius:1px;
+  background:linear-gradient(to top, var(--primary), var(--secondary) 65%, #ff2b4c 100%);
+  box-shadow:0 0 4px var(--glow);
+  transform-origin:1px 100%;
+  will-change: transform, opacity;
+  opacity:.5;
+}
+
+/* Hologram mode indicator badge */
+.holo-tag {
+  position:absolute; bottom:8px; left:50%; transform:translateX(-50%);
+  font-family:'JetBrains Mono', monospace; font-size:8px; font-weight:700;
+  letter-spacing:1.2px; color:#ffffff;
+  background:rgba(10, 10, 10, 0.9); border:1px solid var(--primary);
+  border-radius:999px; padding:1.5px 9px;
+  text-shadow:0 0 6px var(--glow); box-shadow:0 0 12px rgba(255,30,60,.45);
+  cursor:pointer; pointer-events:auto; z-index:10;
+  transition:all .2s ease;
+}
+.holo-tag:hover {
+  background:var(--primary); color:#ffffff;
+  box-shadow:0 0 16px var(--glow);
+  transform:translateX(-50%) scale(1.08);
+}
+@keyframes blink { 0%,100%{opacity:.35} 50%{opacity:1} }
+</style>
+</head>
+<body>
+<div id="eye" class="state-idle">
+<script>if(window!==window.top){document.getElementById('eye').className='state-listening';document.documentElement.dataset.embedded='1';}</script>
+  <div class="stage-wrap" id="stage">
+    <div class="stage">
+      <svg class="rings" viewBox="0 0 262 262">
+        <defs>
+          <filter id="glow-f" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="1.6" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <g class="ring-outer">
+          <circle class="hairline" cx="131" cy="131" r="114"/>
+          <path class="arc" style="stroke-width:2.2" d="M 131 17 A 114 114 0 0 1 229 74"/>
+          <path class="arc faint" style="stroke-width:1.3" d="M 245 131 A 114 114 0 0 1 188 229"/>
+          <path class="arc" style="stroke-width:2.2" d="M 74 229 A 114 114 0 0 1 17 131"/>
+          <path class="arc faint" style="stroke-width:1.3" d="M 33 74 A 114 114 0 0 1 74 33"/>
+        </g>
+        <g class="ring-ticks" id="ticks"></g>
+      </svg>
+      <canvas id="holo-canvas" width="524" height="524"></canvas>
+      <div class="spectrum" id="spectrum"></div>
+    </div>
+  </div>
+
+  <!-- No close button here on purpose: the eye is the permanent fixture,
+       the one thing always on the desktop. The control panel is the thing
+       you summon and dismiss, so the close button lives there and the
+       summon button lives here. -->
+  <div id="eye-controls">
+    <div class="eye-btn" id="eye-btn-pin" title="Pinned: fixed in place. Click to unpin and drag it somewhere else.">
+      <svg viewBox="0 0 24 24"><line x1="12" y1="17" x2="12" y2="22"/><path d="M9 3h6l-1 7 3 3v2H7v-2l3-3z"/></svg>
+      <span id="eye-pin-label">PINNED</span>
+    </div>
+    <div class="eye-btn" id="eye-btn-panel" title="Open the control panel">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
+      <span>PANEL</span>
+    </div>
+  </div>
+
+  <div id="eye-grip">
+    <svg viewBox="0 0 16 16"><circle cx="13" cy="3" r="1.3"/><circle cx="13" cy="8" r="1.3"/><circle cx="13" cy="13" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="8" cy="13" r="1.3"/><circle cx="3" cy="13" r="1.3"/></svg>
+  </div>
+</div>
+<div id="label">standby</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const eyeEl = document.getElementById("eye");
+  const spectrum = document.getElementById("spectrum");
+  const label = document.getElementById("label");
+  let currentState = "idle";
+
+  const CAPTION = {
+    idle:"standby", sleeping:"dormant", listening:"listening",
+    thinking:"processing", speaking:"speaking", error:"fault",
+    loading:"calibrating", booting:"booting"
+  };
+
+  (function ticks() {
+    const cx = 131, cy = 131, r = 105, out = [];
+    for (let i = 0; i < 64; i++) {
+      const major = i % 8 === 0, len = major ? 7 : 3.5;
+      const a = (i / 64) * Math.PI * 2;
+      out.push('<line class="tick' + (major ? ' major' : '') + '" x1="' + (cx + Math.cos(a) * r).toFixed(1) +
+        '" y1="' + (cy + Math.sin(a) * r).toFixed(1) + '" x2="' + (cx + Math.cos(a) * (r - len)).toFixed(1) +
+        '" y2="' + (cy + Math.sin(a) * (r - len)).toFixed(1) + '"/>');
+    }
+    document.getElementById("ticks").innerHTML = out.join("");
+  })();
+
+  /* --- 3D Holographic Canvas (Sphere, Möbius, & Neural Connectome) ---- */
+  /* --- 3D Holographic Canvas (Möbius Strip, Stark Core, & Neural Matrix) ---- */
+  const holoCanvas = document.getElementById("holo-canvas");
+  const hCtx = holoCanvas ? holoCanvas.getContext("2d") : null;
+  let holoMode = 0; // 0: MÖBIUS, 1: AI SPHERE, 2: DUAL MATRIX
+  const HOLO_MODES = ["MÖBIUS", "AI SPHERE", "DUAL MATRIX"];
+
+  function updateHoloModeUI() {
+    const tag = document.getElementById("holo-tag");
+    if (tag) tag.textContent = HOLO_MODES[holoMode];
+  }
+
+  function cycleHoloMode(e) {
+    if (e) e.stopPropagation();
+    holoMode = (holoMode + 1) % HOLO_MODES.length;
+    updateHoloModeUI();
+  }
+
+  // Pre-generate Parametric Inverted Möbius geometry (56 segments)
+  const MOB_SEGS = 56;
+  const mobiusBase = [];
+  for (let i = 0; i <= MOB_SEGS; i++) {
+    const u = (i / MOB_SEGS) * Math.PI * 2;
+    const halfU = u * 0.5;
+    mobiusBase.push({
+      u: u,
+      cosHalf: Math.cos(halfU),
+      sinHalf: Math.sin(halfU),
+      cosU: Math.cos(u),
+      sinU: Math.sin(u),
+      sin2U: Math.sin(2 * u)
+    });
+  }
+
+  // =========================================================================
+  // 3D NEURAL NET EMANATING FROM CENTER (Dense Connectome, Red & Dark Ruby Balls)
+  // =========================================================================
+  const neuralNodes = [];
+  const neuralEdges = [];
+
+  const TIERS = [
+    { count: 16, r: 48, zAmp: 16 },  // Inner nucleus collar
+    { count: 20, r: 84, zAmp: 26 },  // Mid-inner dendrites
+    { count: 24, r: 122, zAmp: 36 }, // Mid-outer synaptic web
+    { count: 18, r: 158, zAmp: 42 }  // Distal peripheral arbor
+  ];
+
+  let nodeCounter = 0;
+  const tierIndices = [];
+  let nSeed = 84920;
+  function rndNeu() { return (nSeed = (nSeed * 16807) % 2147483647) / 2147483647; }
+
+  TIERS.forEach(function (tier, tIdx) {
+    const currentTier = [];
+    for (let k = 0; k < tier.count; k++) {
+      const angle = (k / tier.count) * Math.PI * 2 + (tIdx * 0.22) + (rndNeu() - 0.5) * 0.25;
+      const rad = tier.r + (rndNeu() - 0.5) * 16;
+      const z = (rndNeu() - 0.5) * tier.zAmp * 2;
+      // Distribute red vs dark ruby balls (50% red, 50% dark ruby, no white)
+      const isDark = (nodeCounter % 2 === 1);
+      neuralNodes.push({
+        x: rad * Math.cos(angle),
+        y: rad * Math.sin(angle),
+        z: z,
+        tier: tIdx,
+        isDark: isDark,
+        seed: nodeCounter * 1.618
+      });
+      currentTier.push(nodeCounter);
+      nodeCounter++;
+    }
+    tierIndices.push(currentTier);
+  });
+
+  // 1. DENSE LINES FROM CENTER CORE:
+  // Connect ALL Tier 0 nodes directly to center core
+  tierIndices[0].forEach(function (idx) {
+    neuralEdges.push([-1, idx, 1.0]); // [from, to, weight]
+  });
+
+  // Long projection axons from Center Core directly reaching Tier 1 nodes
+  for (let k = 0; k < tierIndices[1].length; k += 2) {
+    neuralEdges.push([-1, tierIndices[1][k], 0.88]);
+  }
+
+  // 2. Radial Synaptic Branching (Tier 0 -> Tier 1)
+  tierIndices[0].forEach(function (i0) {
+    const n0 = neuralNodes[i0];
+    tierIndices[1].forEach(function (i1) {
+      const n1 = neuralNodes[i1];
+      const dx = n0.x - n1.x, dy = n0.y - n1.y, dz = n0.z - n1.z;
+      const d = Math.sqrt(dx*dx + dy*dy + dz*dz);
+      if (d < 54) neuralEdges.push([i0, i1, 0.75]);
+    });
+  });
+
+  // 3. Radial Synaptic Branching (Tier 1 -> Tier 2)
+  tierIndices[1].forEach(function (i1) {
+    const n1 = neuralNodes[i1];
+    tierIndices[2].forEach(function (i2) {
+      const n2 = neuralNodes[i2];
+      const dx = n1.x - n2.x, dy = n1.y - n2.y, dz = n1.z - n2.z;
+      const d = Math.sqrt(dx*dx + dy*dy + dz*dz);
+      if (d < 58) neuralEdges.push([i1, i2, 0.7]);
+    });
+  });
+
+  // 4. Outer Branching (Tier 2 -> Tier 3)
+  tierIndices[2].forEach(function (i2) {
+    const n2 = neuralNodes[i2];
+    tierIndices[3].forEach(function (i3) {
+      const n3 = neuralNodes[i3];
+      const dx = n2.x - n3.x, dy = n2.y - n3.y, dz = n2.z - n3.z;
+      const d = Math.sqrt(dx*dx + dy*dy + dz*dz);
+      if (d < 62) neuralEdges.push([i2, i3, 0.65]);
+    });
+  });
+
+  // 5. Lateral Web Connections (circumferential links within each tier)
+  tierIndices.forEach(function (tier) {
+    for (let k = 0; k < tier.length; k++) {
+      const nextK = (k + 1) % tier.length;
+      neuralEdges.push([tier[k], tier[nextK], 0.5]);
+      // Cross chord for dense neural mesh
+      if (k % 3 === 0) {
+        const chordK = (k + 2) % tier.length;
+        neuralEdges.push([tier[k], tier[chordK], 0.4]);
+      }
+    }
+  });
+
+  function project3D(x, y, z, rotX, rotY, rotZ, cx, cy) {
+    const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+    const x1 = x * cosY + z * sinY;
+    const y1 = y;
+    const z1 = -x * sinY + z * cosY;
+
+    const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+    const x2 = x1;
+    const y2 = y1 * cosX - z1 * sinX;
+    const z2 = y1 * sinX + z1 * cosX;
+
+    const cosZ = Math.cos(rotZ), sinZ = Math.sin(rotZ);
+    const x3 = x2 * cosZ - y2 * sinZ;
+    const y3 = x2 * sinZ + y2 * cosZ;
+    const z3 = z2;
+
+    const f = 560;
+    const scale = f / (f + z3);
+    return {
+      x: cx + x3 * scale,
+      y: cy + y3 * scale,
+      z: z3,
+      scale: scale
+    };
+  }
+
+  function drawHolo(phase, isThinking, curLevel) {
+    if (!hCtx) return;
+    hCtx.clearRect(0, 0, 524, 524);
+
+    const cx = 262, cy = 262;
+    const isDual = holoMode === 2;
+    const isMobius = (holoMode === 0) || (isThinking && holoMode === 1) || isDual;
+    const isSphere = (holoMode === 1) || isDual;
+
+    // Corner brackets & subtle framing ticks
+    hCtx.save();
+    hCtx.strokeStyle = "rgba(180, 20, 35, 0.22)";
+    hCtx.lineWidth = 1.2;
+    hCtx.beginPath();
+    hCtx.arc(cx, cy, 240, 0, Math.PI * 2);
+    hCtx.stroke();
+
+    const bLen = 14;
+    [[24, 24, 1, 1], [500, 24, -1, 1], [24, 500, 1, -1], [500, 500, -1, -1]].forEach(function (b) {
+      hCtx.beginPath();
+      hCtx.moveTo(b[0], b[1] + b[3] * bLen);
+      hCtx.lineTo(b[0], b[1]);
+      hCtx.lineTo(b[0] + b[2] * bLen, b[1]);
+      hCtx.strokeStyle = "rgba(220, 30, 50, 0.45)";
+      hCtx.stroke();
+    });
+    hCtx.restore();
+
+    const rotY = phase * (isThinking ? 0.95 : 0.45);
+    const rotX = 0.50;
+    const rotZ = 0.06 * Math.sin(phase * 0.25);
+
+    // =====================================================================
+    // 1. CENTER CORE: Rich RED with BLACK nucleus pupil (NO WHITE!)
+    hCtx.save();
+    const isAudioState = (currentState === "listening" || currentState === "speaking");
+    const cleanCoreLevel = isAudioState ? Math.pow(Math.max(0, curLevel), 1.6) : 0;
+    const coreR = 34 + cleanCoreLevel * 8;
+
+    // Outer crimson volumetric glow bloom
+    const outerBloom = hCtx.createRadialGradient(cx, cy, coreR * 0.4, cx, cy, coreR * 2.4);
+    outerBloom.addColorStop(0, "rgba(255, 20, 45, 0.55)");
+    outerBloom.addColorStop(0.5, "rgba(180, 10, 28, 0.25)");
+    outerBloom.addColorStop(1, "rgba(20, 0, 5, 0)");
+    hCtx.fillStyle = outerBloom;
+    hCtx.beginPath();
+    hCtx.arc(cx, cy, coreR * 2.4, 0, Math.PI * 2);
+    hCtx.fill();
+
+    // Core body: Deep red plasma ring with black center pupil (no white!)
+    const coreGrad = hCtx.createRadialGradient(cx, cy, 0, cx, cy, coreR);
+    coreGrad.addColorStop(0, "#000000");           // Black void in center
+    coreGrad.addColorStop(0.35, "#150103");        // Deep obsidian shadow
+    coreGrad.addColorStop(0.65, "#b30519");        // Intense crimson red
+    coreGrad.addColorStop(0.88, "#ff1438");        // Radiant stark neon red ring
+    coreGrad.addColorStop(1, "rgba(180, 10, 25, 0)");
+    hCtx.fillStyle = coreGrad;
+    hCtx.beginPath();
+    hCtx.arc(cx, cy, coreR, 0, Math.PI * 2);
+    hCtx.fill();
+
+    // Glowing red inner ring boundary (pure red, no white)
+    hCtx.strokeStyle = "rgba(255, 25, 50, 0.35)";
+    hCtx.lineWidth = 3.6;
+    hCtx.beginPath();
+    hCtx.arc(cx, cy, coreR * 0.72, 0, Math.PI * 2);
+    hCtx.stroke();
+    hCtx.strokeStyle = "rgba(255, 30, 55, 0.95)";
+    hCtx.lineWidth = 1.8;
+    hCtx.beginPath();
+    hCtx.arc(cx, cy, coreR * 0.72, 0, Math.PI * 2);
+    hCtx.stroke();
+    hCtx.restore();
+
+    // =====================================================================
+    // 2. 3D NEURAL NET FROM CENTER CORE (Dense lines, Red/Dark balls, NO white)
+    // =====================================================================
+    const projNeural = neuralNodes.map(function (n) {
+      const p = project3D(n.x, n.y, n.z, rotX, rotY, rotZ, cx, cy);
+      return { x: p.x, y: p.y, z: p.z, scale: p.scale, tier: n.tier, isDark: n.isDark, seed: n.seed };
+    });
+
+    // Draw Synaptic Connectome Lines (bursting radially from Center Core)
+    neuralEdges.forEach(function (edge, edgeIdx) {
+      let p1, p2;
+      const isFromCenter = (edge[0] === -1);
+      if (isFromCenter) {
+        p1 = { x: cx, y: cy, z: 0, scale: 1.0 };
+        p2 = projNeural[edge[1]];
+      } else {
+        p1 = projNeural[edge[0]];
+        p2 = projNeural[edge[1]];
+      }
+
+      const avgZ = (p1.z + p2.z) * 0.5;
+      const depthNorm = Math.min(1, Math.max(0.12, (avgZ + 120) / 240));
+      const weight = edge[2] || 0.6;
+      const lineAlpha = (0.18 + 0.52 * depthNorm) * weight;
+
+      hCtx.beginPath();
+      hCtx.moveTo(p1.x, p1.y);
+      hCtx.lineTo(p2.x, p2.y);
+      if (isFromCenter) {
+        // High-energy primary axon bursting from center core
+        hCtx.strokeStyle = "rgba(255, 32, 62, " + Math.min(1, lineAlpha * 1.35).toFixed(3) + ")";
+        hCtx.lineWidth = Math.max(0.9, 1.4 * p2.scale);
+      } else {
+        // Synaptic mesh branch
+        hCtx.strokeStyle = "rgba(225, 25, 50, " + lineAlpha.toFixed(3) + ")";
+        hCtx.lineWidth = Math.max(0.6, 1.05 * p2.scale);
+      }
+      hCtx.stroke();
+
+      // Neural firing action potential pulses along lines (Crimson/Ruby energy, strictly NO white!)
+      if (edgeIdx % 2 === 0) {
+        const pulseSpeed = 1.6 + (edgeIdx % 4) * 0.3;
+        const pulsePos = (phase * pulseSpeed + edgeIdx * 0.23) % 1;
+        const px = p1.x + (p2.x - p1.x) * pulsePos;
+        const py = p1.y + (p2.y - p1.y) * pulsePos;
+        const rPulse = Math.max(1.2, 2.0 * p2.scale);
+
+        hCtx.beginPath();
+        hCtx.arc(px, py, rPulse * 1.7, 0, Math.PI * 2);
+        hCtx.fillStyle = "rgba(255, 20, 45, 0.35)";
+        hCtx.fill();
+
+        hCtx.beginPath();
+        hCtx.arc(px, py, rPulse, 0, Math.PI * 2);
+        hCtx.fillStyle = "#ff1e3e";
+        hCtx.fill();
+      }
+    });
+
+    // Draw Neural Nodes (Red or Dark Ruby balls, not too dark, STRICTLY NO WHITE!)
+    const sortedNeural = projNeural.map(function (p, idx) { return { p: p, idx: idx }; }).sort(function (a, b) { return a.p.z - b.p.z; });
+    sortedNeural.forEach(function (item) {
+      const p = item.p;
+      const isFront = p.z > 0;
+      const depthNorm = Math.min(1, Math.max(0.18, (p.z + 120) / 240));
+      const sz = (isFront ? 3.6 : 2.4) * p.scale;
+
+      hCtx.save();
+      hCtx.beginPath();
+      hCtx.arc(p.x, p.y, sz, 0, Math.PI * 2);
+
+      if (p.isDark) {
+        // DARK BALL ("dark balls but not too dark" -> rich garnet / dark wine ruby sphere)
+        // Shaded 3D sphere gradient with deep wine rim and dark ruby core
+        const gradDark = hCtx.createRadialGradient(p.x - sz * 0.28, p.y - sz * 0.28, sz * 0.1, p.x, p.y, sz);
+        if (isFront) {
+          gradDark.addColorStop(0, "#a30e20"); // dark ruby center highlight (strictly no white!)
+          gradDark.addColorStop(0.55, "#6e0614"); // garnet body
+          gradDark.addColorStop(1, "#360208");   // dark wine boundary
+          hCtx.fillStyle = gradDark;
+          hCtx.fill();
+
+          // Distinct dark ruby contour so it never vanishes into background
+          hCtx.strokeStyle = "rgba(185, 20, 42, 0.75)";
+          hCtx.lineWidth = 0.8;
+          hCtx.stroke();
+        } else {
+          gradDark.addColorStop(0, "rgba(130, 12, 25, " + (depthNorm * 0.8).toFixed(2) + ")");
+          gradDark.addColorStop(1, "rgba(50, 4, 10, " + (depthNorm * 0.8).toFixed(2) + ")");
+          hCtx.fillStyle = gradDark;
+          hCtx.fill();
+        }
+      } else {
+        // RED BALL (vibrant Stark red with rich ruby shading, strictly NO WHITE)
+        const gradRed = hCtx.createRadialGradient(p.x - sz * 0.28, p.y - sz * 0.28, sz * 0.1, p.x, p.y, sz);
+        if (isFront) {
+          gradRed.addColorStop(0, "#ff2244"); // vibrant crimson center (strictly NO white)
+          gradRed.addColorStop(0.55, "#c41028"); // rich ruby red
+          gradRed.addColorStop(1, "#54040e");   // dark garnet edge
+          hCtx.fillStyle = gradRed;
+          hCtx.fill();
+
+          // Dark ruby rim
+          hCtx.strokeStyle = "#800816";
+          hCtx.lineWidth = 0.8;
+          hCtx.stroke();
+        } else {
+          gradRed.addColorStop(0, "rgba(200, 15, 35, " + (depthNorm * 0.85).toFixed(2) + ")");
+          gradRed.addColorStop(1, "rgba(90, 8, 18, " + (depthNorm * 0.85).toFixed(2) + ")");
+          hCtx.fillStyle = gradRed;
+          hCtx.fill();
+        }
+      }
+      hCtx.restore();
+    });
+
+    // =====================================================================
+    // 3. LARGE, ELEGANT, MESMERIZING MÖBIUS STRIP (Hero Element)
+    // =====================================================================
+    if (isMobius) {
+      const mobAlpha = isDual ? 0.85 : 1.0;
+      const aX = 188; // large major horizontal radius
+      const bY = 126; // minor radius
+      const w = 32;   // ribbon width
+      const H = 40;   // twist elevation
+
+      const rotY = phase * (isThinking ? 0.95 : 0.45);
+      const rotX = 0.50; // ~29 deg tilt
+      const rotZ = 0.06 * Math.sin(phase * 0.25);
+
+      const topPts = [];
+      const midPts = [];
+      const botPts = [];
+
+      for (let i = 0; i <= MOB_SEGS; i++) {
+        const mb = mobiusBase[i];
+        const nx = mb.cosHalf * mb.cosU;
+        const ny = mb.cosHalf * mb.sinU;
+        const nz = mb.sinHalf;
+
+        const cx0 = aX * mb.cosU;
+        const cy0 = bY * mb.sinU;
+        const cz0 = H * mb.sin2U;
+
+        topPts.push(project3D(cx0 + w * nx, cy0 + w * ny, cz0 + w * nz, rotX, rotY, rotZ, cx, cy));
+        midPts.push(project3D(cx0, cy0, cz0, rotX, rotY, rotZ, cx, cy));
+        botPts.push(project3D(cx0 - w * nx, cy0 - w * ny, cz0 - w * nz, rotX, rotY, rotZ, cx, cy));
+      }
+
+      // Depth-sort quads for painter's algorithm
+      const quads = [];
+      for (let i = 0; i < MOB_SEGS; i++) {
+        const avgZ = (topPts[i].z + botPts[i].z + topPts[i+1].z + botPts[i+1].z) * 0.25;
+        quads.push({ i: i, z: avgZ });
+      }
+      quads.sort(function (a, b) { return a.z - b.z; });
+
+      // Translucent Volumetric Ribbon Faces & Spaceframe Truss
+      quads.forEach(function (q) {
+        const i = q.i;
+        const pT1 = topPts[i], pB1 = botPts[i], pM1 = midPts[i];
+        const pT2 = topPts[i+1], pB2 = botPts[i+1], pM2 = midPts[i+1];
+
+        const depthNorm = Math.min(1, Math.max(0, (q.z + 130) / 260));
+        const faceAlpha = (0.06 + 0.22 * depthNorm) * mobAlpha;
+
+        // Upper facet
+        hCtx.beginPath();
+        hCtx.moveTo(pT1.x, pT1.y);
+        hCtx.lineTo(pT2.x, pT2.y);
+        hCtx.lineTo(pM2.x, pM2.y);
+        hCtx.lineTo(pM1.x, pM1.y);
+        hCtx.closePath();
+        hCtx.fillStyle = "rgba(220, 20, 45, " + faceAlpha.toFixed(3) + ")";
+        hCtx.fill();
+
+        // Lower facet
+        hCtx.beginPath();
+        hCtx.moveTo(pM1.x, pM1.y);
+        hCtx.lineTo(pM2.x, pM2.y);
+        hCtx.lineTo(pB2.x, pB2.y);
+        hCtx.lineTo(pB1.x, pB1.y);
+        hCtx.closePath();
+        hCtx.fillStyle = "rgba(160, 10, 30, " + (faceAlpha * 0.85).toFixed(3) + ")";
+        hCtx.fill();
+
+        // Clean aerospace chevron truss strut (/\/\)
+        hCtx.beginPath();
+        hCtx.moveTo(pB1.x, pB1.y);
+        hCtx.lineTo(pM2.x, pM2.y);
+        hCtx.lineTo(pT1.x, pT1.y);
+        hCtx.strokeStyle = "rgba(255, 45, 70, " + ((0.25 + 0.60 * depthNorm) * mobAlpha).toFixed(3) + ")";
+        hCtx.lineWidth = Math.max(0.9, 1.4 * pT1.scale);
+        hCtx.stroke();
+
+        // Transverse rib
+        hCtx.beginPath();
+        hCtx.moveTo(pT1.x, pT1.y);
+        hCtx.lineTo(pB1.x, pB1.y);
+        hCtx.strokeStyle = "rgba(255, 60, 85, " + ((0.18 + 0.45 * depthNorm) * mobAlpha).toFixed(3) + ")";
+        hCtx.lineWidth = 1.0;
+        hCtx.stroke();
+      });
+
+      // Glowing Boundary Rails (Rich Stark Red - no white)
+      hCtx.save();
+      // Pass 1: Neon Halo Glow (Fast GPU rasterization without CPU shadow blur)
+      hCtx.beginPath();
+      hCtx.moveTo(topPts[0].x, topPts[0].y);
+      for (let i = 1; i <= MOB_SEGS; i++) hCtx.lineTo(topPts[i].x, topPts[i].y);
+      hCtx.moveTo(botPts[0].x, botPts[0].y);
+      for (let i = 1; i <= MOB_SEGS; i++) hCtx.lineTo(botPts[i].x, botPts[i].y);
+      hCtx.strokeStyle = "rgba(255, 25, 55, 0.28)";
+      hCtx.lineWidth = 5.5;
+      hCtx.stroke();
+
+      // Pass 2: Stark Core Beam
+      hCtx.beginPath();
+      hCtx.moveTo(topPts[0].x, topPts[0].y);
+      for (let i = 1; i <= MOB_SEGS; i++) hCtx.lineTo(topPts[i].x, topPts[i].y);
+      hCtx.moveTo(botPts[0].x, botPts[0].y);
+      for (let i = 1; i <= MOB_SEGS; i++) hCtx.lineTo(botPts[i].x, botPts[i].y);
+      hCtx.strokeStyle = "#ff1e3e";
+      hCtx.lineWidth = 2.4;
+      hCtx.stroke();
+
+      // Midline fine quantum track
+      hCtx.setLineDash([4, 6]);
+      hCtx.beginPath();
+      hCtx.moveTo(midPts[0].x, midPts[0].y);
+      for (let i = 1; i <= MOB_SEGS; i++) hCtx.lineTo(midPts[i].x, midPts[i].y);
+      hCtx.strokeStyle = "rgba(255, 80, 105, " + (0.75 * mobAlpha).toFixed(2) + ")";
+      hCtx.lineWidth = 1.4;
+      hCtx.stroke();
+      hCtx.setLineDash([]);
+      hCtx.restore();
+
+      // Continuous Quantum Photon Energy Bead (Red energy particle, no white!)
+      const pulseT = (phase * (isThinking ? 2.5 : 1.5)) % (Math.PI * 4);
+      let uPulse, isTopEdge;
+      if (pulseT < Math.PI * 2) {
+        uPulse = pulseT;
+        isTopEdge = true;
+      } else {
+        uPulse = pulseT - Math.PI * 2;
+        isTopEdge = false;
+      }
+      const cHalf = Math.cos(uPulse * 0.5);
+      const sHalf = Math.sin(uPulse * 0.5);
+      const cu = Math.cos(uPulse);
+      const su = Math.sin(uPulse);
+      const s2u = Math.sin(2 * uPulse);
+      const vP = isTopEdge ? w : -w;
+
+      const nxP = cHalf * cu;
+      const nyP = cHalf * su;
+      const nzP = sHalf;
+      const cxP = aX * cu;
+      const cyP = bY * su;
+      const czP = H * s2u;
+      const photon = project3D(cxP + vP * nxP, cyP + vP * nyP, czP + vP * nzP, rotX, rotY, rotZ, cx, cy);
+
+      // Spark comet tail (Crimson red glow)
+      for (let s = 1; s <= 9; s++) {
+        const tailT = (pulseT - s * 0.11 + Math.PI * 4) % (Math.PI * 4);
+        let uT, isTopT;
+        if (tailT < Math.PI * 2) {
+          uT = tailT;
+          isTopT = true;
+        } else {
+          uT = tailT - Math.PI * 2;
+          isTopT = false;
+        }
+        const tcH = Math.cos(uT * 0.5);
+        const tsH = Math.sin(uT * 0.5);
+        const tcu = Math.cos(uT);
+        const tsu = Math.sin(uT);
+        const ts2u = Math.sin(2 * uT);
+        const tv = isTopT ? w : -w;
+        const ptTail = project3D(aX * tcu + tv * tcH * tcu, bY * tsu + tv * tcH * tsu, H * ts2u + tv * tsH, rotX, rotY, rotZ, cx, cy);
+
+        hCtx.beginPath();
+        hCtx.arc(ptTail.x, ptTail.y, Math.max(1.5, (4.5 - s * 0.38) * ptTail.scale), 0, Math.PI * 2);
+        hCtx.fillStyle = "rgba(255, " + (20 + s * 8) + ", " + (35 + s * 8) + ", " + ((0.92 - s * 0.09) * mobAlpha).toFixed(2) + ")";
+        hCtx.fill();
+      }
+
+      // Glowing Red Photon Head (no white!)
+      hCtx.save();
+      const rHead = Math.max(4.0, 6.2 * photon.scale);
+      hCtx.beginPath();
+      hCtx.arc(photon.x, photon.y, rHead * 2.2, 0, Math.PI * 2);
+      hCtx.fillStyle = "rgba(255, 20, 50, 0.35)";
+      hCtx.fill();
+
+      hCtx.beginPath();
+      hCtx.arc(photon.x, photon.y, rHead, 0, Math.PI * 2);
+      hCtx.fillStyle = "#ff1438";
+      hCtx.fill();
+      hCtx.restore();
+
+      // The fake telemetry readout that used to sit here ("CALCULATING
+      // TIME VORTEX", "STABILITY // 99.987%", "EIGENVALUE
+      // DECOMPOSITION") is gone - it was invented text that reported
+      // nothing real, and on a small eye-only widget it was just noise
+      // sitting on top of the visual.
+    }
+
+    // =====================================================================
+    // 4. CLEAN HOLOGRAPHIC GLOBE MATRIX (Mode 1 / Mode 2) - NO WHITE BALLS!
+    // =====================================================================
+    if (isSphere && !isMobius) {
+      const R_SPH = 135;
+      const rotY = phase * (isThinking ? 0.9 : 0.45);
+      const rotX = 0.38;
+      const rotZ = 0.08 * Math.sin(phase * 0.25);
+
+      // Longitude Meridians
+      const N_M = 6;
+      for (let m = 0; m < N_M; m++) {
+        const mAngle = (m / N_M) * Math.PI;
+        hCtx.beginPath();
+        for (let s = 0; s <= 32; s++) {
+          const u = (s / 32) * Math.PI * 2;
+          const x = R_SPH * Math.cos(u) * Math.sin(mAngle);
+          const y = R_SPH * Math.sin(u);
+          const z = R_SPH * Math.cos(u) * Math.cos(mAngle);
+          const p = project3D(x, y, z, rotX, rotY, rotZ, cx, cy);
+          if (s === 0) hCtx.moveTo(p.x, p.y);
+          else hCtx.lineTo(p.x, p.y);
+        }
+        hCtx.strokeStyle = "rgba(255, 30, 60, 0.32)";
+        hCtx.lineWidth = 1.2;
+        hCtx.stroke();
+      }
+
+      // Latitude Rings
+      [-0.55, 0, 0.55].forEach(function (latY) {
+        const rLat = R_SPH * Math.sqrt(1 - latY * latY);
+        const yVal = R_SPH * latY;
+        hCtx.beginPath();
+        for (let s = 0; s <= 32; s++) {
+          const u = (s / 32) * Math.PI * 2;
+          const x = rLat * Math.cos(u);
+          const z = rLat * Math.sin(u);
+          const p = project3D(x, yVal, z, rotX, rotY, rotZ, cx, cy);
+          if (s === 0) hCtx.moveTo(p.x, p.y);
+          else hCtx.lineTo(p.x, p.y);
+        }
+        hCtx.strokeStyle = "rgba(255, 50, 80, 0.38)";
+        hCtx.lineWidth = 1.1;
+        hCtx.stroke();
+      });
+
+      // Project Nodes
+      const projNodes = sphereNodes.map(function (n) {
+        const p = project3D(n.x * R_SPH, n.y * R_SPH, n.z * R_SPH, rotX, rotY, rotZ, cx, cy);
+        return { x: p.x, y: p.y, z: p.z, scale: p.scale, seed: n.seed };
+      });
+
+      // Axon Synapses
+      sphereEdges.forEach(function (edge) {
+        const p1 = projNodes[edge[0]];
+        const p2 = projNodes[edge[1]];
+        hCtx.beginPath();
+        hCtx.moveTo(p1.x, p1.y);
+        hCtx.lineTo(p2.x, p2.y);
+        hCtx.strokeStyle = "rgba(255, 45, 75, 0.35)";
+        hCtx.lineWidth = 1.0;
+        hCtx.stroke();
+      });
+
+      // Crimson Nodes (NO WHITE BALLS - sleek red points only)
+      projNodes.forEach(function (p) {
+        const isFront = p.z > 0;
+        const sz = (isFront ? 2.8 : 1.6) * p.scale;
+        hCtx.beginPath();
+        hCtx.arc(p.x, p.y, sz, 0, Math.PI * 2);
+        hCtx.fillStyle = isFront ? "#ff2444" : "rgba(180, 20, 35, 0.5)";
+        hCtx.fill();
+      });
+
+      // Telemetry
+      /* fake telemetry readout removed - see note above */
+    }
+
+    // =====================================================================
+    // 5. THE EYE - down to the one thing that's actually a correctness
+    // fix, not decoration. Two earlier versions here (a rotating tick
+    // ring, then a rim+glint redraw) got cut after Roy reported the HUD
+    // feeling sluggish right after this landed - couldn't rule either
+    // out as a contributor without being able to see the real WebKit
+    // process myself, so both are gone rather than defended. This is a
+    // single fill, cheapest possible: it doesn't add a new visual
+    // effect, it stops an existing one (the pupil) from being wrong.
+    // =====================================================================
+
+    // Restore the black pupil void - every neural axon in section 2 above
+    // originates AT (cx, cy) (isFromCenter), so dozens of bright red lines
+    // converge on that exact pixel and the "black nucleus pupil" the base
+    // core drew is completely washed out by the time this runs. Confirmed
+    // by sampling: centre pixel was rgb(255,32,62), not black, before this.
+    hCtx.fillStyle = "#000000";
+    hCtx.beginPath();
+    hCtx.arc(cx, cy, coreR * 0.34, 0, Math.PI * 2);
+    hCtx.fill();
+  }
+  /* --- radial spectrum, driven by the real mic level ------------------ */
+  const BARS = 48, bars = [];
+  const SPECTRUM_R = 74; // Anchored at radius 74px from center of eye (outside Mobius core, inside compass ticks)
+  for (let i = 0; i < BARS; i++) {
+    const el = document.createElement("i");
+    const deg = (i * 360 / BARS).toFixed(1);
+    el.style.transform = "rotate(" + deg + "deg) translateY(-" + SPECTRUM_R + "px) scaleY(2.5)";
+    spectrum.appendChild(el);
+    bars.push({ el: el, h: 2.5 });
+  }
+  const weights = bars.map(function (_, i) { return 0.55 + 0.45 * Math.abs(Math.sin(i * 1.7)); });
+  let level = 0, levelTarget = 0, phase = 0;
+  let mediaPlaying = false;
+
+  /* --- animation loop -------------------------------------------------
+     Same maths as the HUD's, minus the media-EQ block (this widget has no
+     media deck) and minus its throttle bookkeeping. Idle still drops to
+     ~12fps for the same reason it does there. */
+  function animate() {
+    const isThinking = currentState === "thinking";
+    const isBusy = currentState !== "idle" && currentState !== "sleeping";
+
+    level += (levelTarget - level) * 0.30;
+    phase += isThinking ? 0.045 : (isBusy ? 0.032 : 0.022);
+
+    const isAudioState = (currentState === "listening" || currentState === "speaking");
+    const activeLevel = isAudioState ? level : 0.0;
+    const dynamicLevel = Math.pow(Math.max(0, activeLevel), 1.5);
+
+    if (dynamicLevel > 0.005 || bars[0].h > 2.55) {
+      const baseH = 2.5, maxExt = 10.0;
+      for (let i = 0; i < BARS; i++) {
+        const wobble = 0.5 + 0.5 * Math.sin(phase * 3.5 + i * 0.8) * Math.cos(phase * 2.0 + i * 0.35);
+        const target = baseH + dynamicLevel * maxExt * weights[i] * (0.65 + 0.35 * wobble);
+        const b = bars[i];
+        b.h += (target - b.h) * 0.32;
+        const deg = (i * 360 / BARS).toFixed(1);
+        b.el.style.transform = "rotate(" + deg + "deg) translateY(-" + SPECTRUM_R + "px) scaleY(" + b.h.toFixed(2) + ")";
+        b.el.style.opacity = (0.28 + Math.min(0.72, dynamicLevel * 1.3 + (b.h / 16))).toFixed(2);
+      }
+    } else if (bars[0].h > 2.51) {
+      for (let i = 0; i < BARS; i++) {
+        const b = bars[i]; b.h = 2.5;
+        const deg = (i * 360 / BARS).toFixed(1);
+        b.el.style.transform = "rotate(" + deg + "deg) translateY(-" + SPECTRUM_R + "px) scaleY(2.5)";
+        b.el.style.opacity = "0.28";
+      }
+    }
+
+    drawHolo(phase, isThinking, isAudioState ? level : 0.0);
+    levelTarget *= 0.82;
+
+    if (window !== window.top) setTimeout(function () { requestAnimationFrame(animate); }, 100);
+    else if (!isBusy && level < 0.02) setTimeout(function () { requestAnimationFrame(animate); }, 80);
+    else requestAnimationFrame(animate);
+  }
+
+  /* --- scale the fixed 262px stage design into whatever size the window
+         is, same approach as the HUD's fitStage() ---------------------- */
+  const stageWrap = document.getElementById("stage");
+  const stageEl = document.querySelector(".stage");
+  function fitStage() {
+    if (!stageWrap || !stageEl) return;
+    const box = stageWrap.getBoundingClientRect();
+    const size = Math.min(box.width, box.height) || box.width || 1;
+    stageEl.style.transform = "scale(" + Math.max(0.1, size / 262).toFixed(4) + ")";
+  }
+  if (window.ResizeObserver) new ResizeObserver(fitStage).observe(stageWrap);
+  window.addEventListener("resize", fitStage);
+
+  /* --- API the daemon drives (mirrors hud.html) ------------------------ */
+  window.jarvisSetState = function (name) {
+    currentState = name || "idle";
+    eyeEl.className = "state-" + currentState;
+    label.textContent = CAPTION[currentState] || currentState;
+  };
+  window.jarvisSetLevel = function (v) {
+    levelTarget = Math.max(levelTarget, Math.min(1, v || 0));
+  };
+  window.jarvisSetTheme = function (t) {
+    document.documentElement.setAttribute("data-theme", t || "spider");
+  };
+  window.addEventListener("message", function (ev) {
+    const d = ev && ev.data;
+    if (!d || typeof d !== "object") return;
+    if (d.state) window.jarvisSetState(d.state);
+    if (typeof d.level === "number") window.jarvisSetLevel(d.level);
+  });
+
+  function send(action, value) {
+    try {
+      window.webkit.messageHandlers.jarvis.postMessage(
+        JSON.stringify({ action: action, value: value === undefined ? null : value }));
+    } catch (e) { /* standalone preview */ }
+  }
+  document.getElementById("eye").addEventListener("click", function () { send("listen"); });
+
+  /* --- summon the control panel ---------------------------------------
+     stopPropagation matters: without it the click also reaches the eye's
+     click-to-speak handler and starts a voice turn every time you open
+     the panel. */
+  document.getElementById("eye-btn-panel").addEventListener("click", function (e) {
+    e.stopPropagation();
+    send("show_panel");
+  });
+
+  const pinBtn = document.getElementById("eye-btn-pin");
+  const pinLabel = document.getElementById("eye-pin-label");
+  let pinned = true;
+  pinBtn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    send("eye_toggle_pin");
+  });
+  // The daemon owns the pin state and echoes it back, so the button and
+  // the actual drag behaviour can never disagree.
+  window.jarvisSetPinned = function (p) {
+    pinned = !!p;
+    pinLabel.textContent = pinned ? "PINNED" : "UNPINNED";
+    pinBtn.classList.toggle("unpinned", !pinned);
+    eyeEl.classList.toggle("unpinned", !pinned);
+    pinBtn.title = pinned
+      ? "Pinned: fixed in place. Click to unpin and drag it somewhere else."
+      : "Unpinned: drag the top of the widget to move it. Click to pin it here.";
+  };
+
+  document.documentElement.setAttribute("data-theme", "spider");
+  fitStage();
+  requestAnimationFrame(animate);
+  send("ready");
+})();
+</script>
+</body>
+</html>
